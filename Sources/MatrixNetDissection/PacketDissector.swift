@@ -67,13 +67,24 @@ public struct PacketDissector: Sendable {
             tlsClientFingerprint = application.fingerprint
         }
 
+        // Carve the transport payload for Follow Stream, but only on the detailed
+        // path (the live stream never needs it and would pay for the copy). TCP
+        // only — reassembly is sequence-based; a UDP "stream" has no ordering.
+        var applicationPayload: [UInt8]?
+        if detailed, proto == .tcp {
+            let start = transport.payloadOffset
+            let end = min(transport.payloadEnd, bytes.count)
+            if start < end { applicationPayload = Array(bytes[start ..< end]) }
+        }
+
         return DissectedPacket(
             layers: layers,
             fiveTuple: fiveTuple,
             summary: summarize(layers, fiveTuple: fiveTuple),
             hostnames: hostnames,
             tlsClientFingerprint: tlsClientFingerprint,
-            tcpSegment: transport.tcpSegment
+            tcpSegment: transport.tcpSegment,
+            applicationPayload: applicationPayload
         )
     }
 

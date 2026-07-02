@@ -75,6 +75,10 @@ public struct DissectedPacket: Sendable {
     public let tlsClientFingerprint: String?
     /// The structured TCP header fields, when this packet is TCP (for quality).
     public let tcpSegment: TCPSegment?
+    /// The transport payload bytes (application data), carved only on the
+    /// detailed path so Follow Stream can reassemble a conversation; `nil` on
+    /// the fast live path and for payload-less segments (pure ACKs).
+    public let applicationPayload: [UInt8]?
 
     public init(
         layers: [DissectionNode],
@@ -82,7 +86,8 @@ public struct DissectedPacket: Sendable {
         summary: String,
         hostnames: [HostnameObservation] = [],
         tlsClientFingerprint: String? = nil,
-        tcpSegment: TCPSegment? = nil
+        tcpSegment: TCPSegment? = nil,
+        applicationPayload: [UInt8]? = nil
     ) {
         self.layers = layers
         self.fiveTuple = fiveTuple
@@ -90,6 +95,7 @@ public struct DissectedPacket: Sendable {
         self.hostnames = hostnames
         self.tlsClientFingerprint = tlsClientFingerprint
         self.tcpSegment = tcpSegment
+        self.applicationPayload = applicationPayload
     }
 
     /// The chain of short protocol names, e.g. `["Ethernet", "IPv4", "TCP"]`.

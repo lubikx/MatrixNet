@@ -22,6 +22,7 @@ struct PacketsView: View {
     @State private var lastRawCount = -1
     @State private var lastRawLastID: UInt64?
     @State private var search = ""
+    @State private var followStream: FollowStreamData?
     @State private var sortOrder = [KeyPathComparator(\PacketRow.timestamp, order: .forward)]
     @State private var columns = TableColumnCustomization<PacketRow>()
     @AppStorage(Preferences.Key.showDomains.rawValue, store: SharedMetricsStore.sharedDefaults)
@@ -84,6 +85,7 @@ struct PacketsView: View {
         }
         .onChange(of: search) { _, _ in displayedPackets = sortedPackets }
         .onChange(of: sortOrder) { _, _ in displayedPackets = sortedPackets }
+        .sheet(item: $followStream) { FollowStreamView(stream: $0) }
     }
 
     private var analyzer: some View {
@@ -263,6 +265,11 @@ struct PacketsView: View {
             .help("Show domain names or IP addresses")
         }
         ToolbarItem(placement: .primaryAction) {
+            Button { openFollowStream() } label: { Label("Follow Stream", systemImage: "text.alignleft") }
+                .help("Reassemble the selected packet's TCP conversation")
+                .disabled(selectedPacket == nil)
+        }
+        ToolbarItem(placement: .primaryAction) {
             Button { capture.clear() } label: { Label("Clear", systemImage: "trash") }
                 .disabled(displayedPackets.isEmpty)
         }
@@ -270,6 +277,14 @@ struct PacketsView: View {
             Button { exportPcap() } label: { Label("Export", systemImage: "square.and.arrow.up") }
                 .disabled(displayedPackets.isEmpty)
         }
+    }
+
+    /// Reassembles the selected packet's TCP flow (both directions) and presents
+    /// it. Uses the full live buffer, not the filtered view, so a search filter
+    /// doesn't truncate the reconstructed conversation.
+    private func openFollowStream() {
+        guard let selected = selectedPacket else { return }
+        followStream = FollowStreamData.build(selected: selected, allPackets: capture.packets)
     }
 
     private func exportPcap() {
