@@ -3,6 +3,7 @@ import Foundation
 import MatrixNetCapture
 import MatrixNetDissection
 import MatrixNetModel
+import MatrixNetPcap
 import MatrixNetXPC
 import Observation
 import ServiceManagement
@@ -56,6 +57,9 @@ final class PacketCaptureModel: NSObject, CaptureClient, @unchecked Sendable {
     /// launch). Lets the connections table and top talkers show real per-flow
     /// bytes while capturing — even traffic a proxy hides from NetworkStatistics.
     var attribution: ConnectionAggregator?
+
+    /// Evaluates user watchpoint rules against DNS-leak observations; set at launch.
+    var watchpoints: WatchpointController?
 
     private let daemon = SMAppService.daemon(plistName: CaptureXPC.helperPlistName)
     private var connection: NSXPCConnection?
@@ -184,6 +188,44 @@ final class PacketCaptureModel: NSObject, CaptureClient, @unchecked Sendable {
         packets.removeAll()
     }
 
+    /// Auto-saves the last 60 seconds of capture to a timestamped pcapng under
+    /// Application Support (no save panel) — the watchpoint "save recording"
+    /// action. Returns silently if there is nothing to write.
+    func saveFlightRecording() {
+        let all = packets
+        guard let end = all.map(\.timestamp).max() else { return }
+        let keep = Set(RetrospectiveWindow.indices(timestamps: all.map(\.timestamp), endingAt: end, seconds: 60))
+        let selected = all.enumerated().filter { keep.contains($0.offset) }.map(\.element)
+        guard !selected.isEmpty else { return }
+
+        guard let directory = try? FileManager.default
+            .url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
+            .appendingPathComponent("MatrixNet/FlightRecordings", isDirectory: true) else { return }
+        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let stamp = Int(end.timeIntervalSince1970)
+        let url = directory.appendingPathComponent("watchpoint-\(stamp).pcapng")
+
+        let records: [(linkType: UInt32, record: CapturedRecord)] = selected.map { packet in
+            let comment = packet.pid > 0 ? "\(packet.processName) (pid \(packet.pid))" : nil
+            return (Self.pcapLinkType(packet.linkType), CapturedRecord(
+                timestampMicros: UInt64(packet.timestamp.timeIntervalSince1970 * 1_000_000),
+                originalLength: packet.bytes.count,
+                data: packet.bytes,
+                comment: comment
+            ))
+        }
+        try? Data(PcapNGWriter.pcapng(records: records)).write(to: url)
+    }
+
+    /// Maps a captured packet's link layer to its pcap DLT.
+    private static func pcapLinkType(_ linkType: LinkLayerType) -> UInt32 {
+        switch linkType {
+        case .ethernet: PcapLinkType.ethernet
+        case .rawIP: PcapLinkType.raw
+        case .nullLoopback: PcapLinkType.nullLoopback
+        }
+    }
+
     // MARK: - CaptureClient (called by the helper, off the main actor)
 
     nonisolated func didCapture(_ batch: Data) {
@@ -272,6 +314,7 @@ final class PacketCaptureModel: NSObject, CaptureClient, @unchecked Sendable {
             )
             dnsLeakByApp[processName] = event
             dnsLeakNotifier.notify(event, enabled: enabled)
+            watchpoints?.handle(app: processName, trigger: .dnsLeak, detail: event.destination)
         }
         let merged = dnsLeakByApp.values.sorted { $0.app < $1.app }
         if merged != dnsLeaks { dnsLeaks = merged }

@@ -46,6 +46,7 @@ struct MatrixNetApp: App {
         Settings {
             SettingsView(updater: updater)
                 .environment(appDelegate.model)
+                .environment(appDelegate.watchpoints)
         }
     }
 }

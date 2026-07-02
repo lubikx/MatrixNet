@@ -66,6 +66,8 @@ public final class AppModel {
     var threatNotifier: ThreatNotifier?
     /// Posts new-destination notifications; set by the app delegate at launch.
     var newDestinationNotifier: NewDestinationNotifier?
+    /// Evaluates user watchpoint rules; set by the app delegate at launch.
+    var watchpoints: WatchpointController?
     let preferences = Preferences(defaults: SharedMetricsStore.sharedDefaults ?? .standard)
 
     /// Recovers the real country of proxied (fake-IP) flows by resolving their
@@ -275,6 +277,7 @@ public final class AppModel {
             enabled: preferences.threatNotificationsEnabled
         )
         detectNewDestinations(now: Date())
+        evaluateWatchpoints(connections: enriched, threats: threats)
 
         refreshOverview(connections: enriched, threats: threats, hostnames: hostnames)
 
@@ -382,8 +385,52 @@ public final class AppModel {
                 if notifier.notify(app: app, country: region, host: connection.remoteHostname, now: now) {
                     recordDestination(app: app, country: country, now: now)
                 }
+                watchpoints?.handle(app: app, trigger: .newCountry, detail: region, now: now)
             }
         }
+    }
+
+    /// Feeds the current connections' facts to the watchpoint engine: threat and
+    /// Tor-exit hits, and unsigned processes making connections. Cheap-guarded so
+    /// nothing is computed unless a rule listens.
+    private func evaluateWatchpoints(connections: [Connection], threats: [Connection]) {
+        guard let watchpoints else { return }
+        let now = Date()
+        if watchpoints.hasEnabledRule(for: .threatConnection) {
+            for connection in threats {
+                watchpoints.handle(
+                    app: connection.app.displayName,
+                    trigger: .threatConnection,
+                    detail: connection.remoteHostname ?? connection.fiveTuple.destination.address.description,
+                    now: now
+                )
+            }
+        }
+        if watchpoints.hasEnabledRule(for: .torExit) {
+            for connection in connections
+                where connection.state == .active
+                && Threat.isTorExit(connection.fiveTuple.destination.address) {
+                watchpoints.handle(
+                    app: connection.app.displayName,
+                    trigger: .torExit,
+                    detail: connection.remoteHostname ?? connection.fiveTuple.destination.address.description,
+                    now: now
+                )
+            }
+        }
+        if watchpoints.hasEnabledRule(for: .unsignedProcess) {
+            for connection in connections
+                where connection.state == .active
+                && CodeSignatureInspector.status(for: connection.app)?.isUntrusted == true {
+                watchpoints.handle(
+                    app: connection.app.displayName,
+                    trigger: .unsignedProcess,
+                    detail: connection.app.displayName,
+                    now: now
+                )
+            }
+        }
+        watchpoints.tickUploads(topApps.map { (app: $0.app.displayName, bytesOut: $0.bytesOut) }, now: now)
     }
 
     /// Adds an (app, country) to the in-memory baseline and the persistent store.

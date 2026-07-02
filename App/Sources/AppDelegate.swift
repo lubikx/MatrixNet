@@ -12,6 +12,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let capture = PacketCaptureModel()
     let notifier = ThreatNotifier()
     let destinationNotifier = NewDestinationNotifier()
+    let watchpoints = WatchpointController()
 
     private var preferences: Preferences {
         Preferences(defaults: SharedMetricsStore.sharedDefaults ?? .standard)
@@ -26,6 +27,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         capture.attribution = model.aggregator
         model.threatNotifier = notifier
         model.newDestinationNotifier = destinationNotifier
+        model.watchpoints = watchpoints
+        capture.watchpoints = watchpoints
+        watchpoints.onSaveRecording = { [weak capture] in capture?.saveFlightRecording() }
+        watchpoints.onRunShortcut = { ShortcutRunner.run($0) }
         model.start()
         ProxyInfo.refresh()
         Task.detached(priority: .background) { await GeoIP.updateIfNeeded() }

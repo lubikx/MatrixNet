@@ -3,7 +3,7 @@ import MatrixNetModel
 import ServiceManagement
 import SwiftUI
 
-/// MatrixNet preferences window (Cmd-,), grouped into General, Updates and Data.
+/// MatrixNet preferences window (Cmd-,), grouped into tabs.
 struct SettingsView: View {
     var updater: UpdateController
 
@@ -11,12 +11,14 @@ struct SettingsView: View {
         TabView {
             GeneralSettings()
                 .tabItem { Label("General", systemImage: "gearshape") }
+            WatchpointsSettings()
+                .tabItem { Label("Watchpoints", systemImage: "bell.badge") }
             UpdatesSettings(updater: updater)
                 .tabItem { Label("Updates", systemImage: "arrow.down.circle") }
             DataSettings()
                 .tabItem { Label("Data", systemImage: "cylinder.split.1x2") }
         }
-        .frame(width: 480)
+        .frame(width: 520)
         .padding(20)
     }
 }
