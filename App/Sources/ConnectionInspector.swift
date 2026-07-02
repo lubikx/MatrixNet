@@ -17,6 +17,9 @@ struct ConnectionInspector: View {
                     if let bundle = connection.app.bundleIdentifier {
                         LabeledContent("Bundle") { mono(bundle) }
                     }
+                    if let signature = CodeSignatureInspector.status(for: connection.app) {
+                        LabeledContent("Signature") { signatureLabel(signature) }
+                    }
                 }
                 Section("Flow") {
                     LabeledContent("Protocol", value: connection.fiveTuple.proto.displayName)
@@ -141,6 +144,19 @@ struct ConnectionInspector: View {
                     .foregroundStyle(.secondary)
                     .font(.callout)
             }
+        }
+    }
+
+    /// Renders a process's code-signature trust, flagging unsigned/ad-hoc
+    /// binaries in the danger colour and trusted identities in the secondary tone.
+    @ViewBuilder
+    private func signatureLabel(_ status: CodeSignatureStatus) -> some View {
+        if status.isUntrusted {
+            Label(status.label, systemImage: "exclamationmark.shield.fill")
+                .foregroundStyle(Theme.danger)
+                .font(.callout.weight(.medium))
+        } else {
+            Text(status.label).foregroundStyle(.secondary)
         }
     }
 

@@ -340,6 +340,12 @@ private struct AppCell: View {
                     .foregroundStyle(Theme.accent)
                     .help("VPN/proxy tunnel — relays other apps' traffic.")
             }
+            if CodeSignatureInspector.status(for: app)?.isUntrusted == true {
+                Image(systemName: "exclamationmark.shield.fill")
+                    .font(.caption2)
+                    .foregroundStyle(Theme.danger)
+                    .help("Unsigned or ad-hoc binary — no verified developer identity.")
+            }
             Spacer(minLength: 4)
             Text(verbatim: "\(app.pid)")
                 .font(Theme.mono(10)).monospacedDigit()
