@@ -47,4 +47,7 @@ coverage/
 
 # GeoIP database (CC-BY DB-IP; large + monthly; built via scripts/build-geoip.sh)
 App/Resources/geoip.dat
+
+# ASN database (CC-BY DB-IP; large + monthly; built via scripts/build-asn.sh)
+App/Resources/asn.dat
 .superpowers/

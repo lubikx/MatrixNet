@@ -40,6 +40,16 @@ jobs:
           fi
           ls -la App/Resources/geoip.dat
 
+      - name: Build ASN database (bundled; gitignored + monthly)
+        # Same deal as geoip.dat: asn.dat is gitignored and rebuilt from the
+        # latest DB-IP ASN Lite dataset so organisation lookups ship populated.
+        run: |
+          set -euo pipefail
+          if ! ./scripts/build-asn.sh "$(date +%Y-%m)"; then
+            ./scripts/build-asn.sh "$(date -v-1m +%Y-%m)"
+          fi
+          ls -la App/Resources/asn.dat
+
       - name: Fetch Sparkle tools (generate_appcast, sign_update)
         env:
           SPARKLE_VERSION: "2.9.3"

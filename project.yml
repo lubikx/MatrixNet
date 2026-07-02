@@ -49,6 +49,8 @@ targets:
       - package: MatrixNetCore
         product: MatrixNetGeoIP
       - package: MatrixNetCore
+        product: MatrixNetASN
+      - package: MatrixNetCore
         product: MatrixNetThreat
       - package: MatrixNetCore
         product: MatrixNetMap

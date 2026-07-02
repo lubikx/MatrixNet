@@ -42,6 +42,12 @@ struct ConnectionInspector: View {
                         let flag = GeoIP.flag(for: connection.fiveTuple.destination.address) ?? ""
                         LabeledContent("Country", value: "\(flag) \(country)")
                     }
+                    if let asn = ASN.info(for: connection.fiveTuple.destination.address) {
+                        LabeledContent("Network") {
+                            Text(verbatim: "\(asn.organization) · AS\(asn.number)")
+                                .multilineTextAlignment(.trailing)
+                        }
+                    }
                     if Threat.isThreat(connection.fiveTuple.destination.address) {
                         LabeledContent("Threat") {
                             Label("On threat blocklist", systemImage: "exclamationmark.triangle.fill")

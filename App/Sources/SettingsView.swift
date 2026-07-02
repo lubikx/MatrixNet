@@ -203,6 +203,7 @@ private struct UpdatesSettings: View {
 private struct DataSettings: View {
     @State private var checking = false
     @State private var geoIPChecked = GeoIP.lastChecked
+    @State private var asnChecked = ASN.lastChecked
     @State private var threatChecked = Threat.lastChecked
     @AppStorage(Preferences.Key.usageRetentionDays.rawValue, store: SharedMetricsStore.sharedDefaults)
     private var usageRetentionDays = 90
@@ -215,6 +216,7 @@ private struct DataSettings: View {
         Form {
             Section {
                 LabeledContent("GeoIP database") { Text(checkedText(geoIPChecked)) }
+                LabeledContent("ASN database") { Text(checkedText(asnChecked)) }
                 LabeledContent("Threat list") { Text(checkedText(threatChecked)) }
                 Button("Check for Data Updates Now") { refresh() }
                     .disabled(checking)
@@ -252,8 +254,10 @@ private struct DataSettings: View {
         checking = true
         Task {
             await GeoIP.updateIfNeeded(force: true)
+            await ASN.updateIfNeeded(force: true)
             await Threat.updateIfNeeded(force: true)
             geoIPChecked = GeoIP.lastChecked
+            asnChecked = ASN.lastChecked
             threatChecked = Threat.lastChecked
             checking = false
         }

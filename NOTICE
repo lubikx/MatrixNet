@@ -53,6 +53,13 @@ Creative Commons Attribution 4.0 International License (CC-BY-4.0):
 "IP Geolocation by DB-IP".
 
 ------------------------------------------------------------------------
+IP-to-ASN data (optional, bundled at build time via scripts/build-asn.sh)
+is provided by DB-IP (https://db-ip.com) under the Creative Commons
+Attribution 4.0 International License (CC-BY-4.0): "IP Geolocation by
+DB-IP". MatrixNet uses it to label the operating organisation (autonomous
+system) of remote addresses.
+
+------------------------------------------------------------------------
 Threat-IP data (optional, bundled at build time via
 scripts/build-threatlist.sh) is derived from IPsum
 (https://github.com/stamparm/ipsum), released into the public domain under

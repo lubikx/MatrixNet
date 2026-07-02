@@ -24,6 +24,7 @@ let package = Package(
         .library(name: "MatrixNetXPC", targets: ["MatrixNetXPC"]),
         .library(name: "MatrixNetStore", targets: ["MatrixNetStore"]),
         .library(name: "MatrixNetGeoIP", targets: ["MatrixNetGeoIP"]),
+        .library(name: "MatrixNetASN", targets: ["MatrixNetASN"]),
         .library(name: "MatrixNetThreat", targets: ["MatrixNetThreat"]),
         .library(name: "MatrixNetMap", targets: ["MatrixNetMap"]),
     ],
@@ -65,6 +66,11 @@ let package = Package(
             name: "MatrixNetThreat",
             dependencies: ["MatrixNetModel"],
             path: "Sources/MatrixNetThreat"
+        ),
+        .target(
+            name: "MatrixNetASN",
+            dependencies: ["MatrixNetModel"],
+            path: "Sources/MatrixNetASN"
         ),
         .target(
             name: "MatrixNetMap",
@@ -111,6 +117,11 @@ let package = Package(
             path: "Tests/MatrixNetThreatTests"
         ),
         .testTarget(
+            name: "MatrixNetASNTests",
+            dependencies: ["MatrixNetASN", "MatrixNetModel"],
+            path: "Tests/MatrixNetASNTests"
+        ),
+        .testTarget(
             name: "MatrixNetMapTests",
             dependencies: ["MatrixNetMap"],
             path: "Tests/MatrixNetMapTests"
@@ -124,6 +135,11 @@ let package = Package(
             name: "MapConvert",
             dependencies: ["MatrixNetMap"],
             path: "Tools/MapConvert"
+        ),
+        .executableTarget(
+            name: "ASNConvert",
+            dependencies: ["MatrixNetASN", "MatrixNetModel"],
+            path: "Tools/ASNConvert"
         ),
     ]
 )

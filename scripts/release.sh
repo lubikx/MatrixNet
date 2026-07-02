@@ -40,6 +40,16 @@ if [ ! -s "$GEOIP" ] || [ "$(stat -f%z "$GEOIP")" -lt 10000000 ]; then
 fi
 echo "==> GeoIP database bundled ($(stat -f%z "$GEOIP") bytes)"
 
+# Same guard for the ASN database (gitignored; built by scripts/build-asn.sh).
+# The organisation + IPv4 tables alone are ~8.3 MB while the full table with the
+# IPv6 section is ~11 MB, so the 10 MB floor also asserts IPv6 made it in.
+ASN="$APP/Contents/Resources/asn.dat"
+if [ ! -s "$ASN" ] || [ "$(stat -f%z "$ASN")" -lt 10000000 ]; then
+  echo "ERROR: $ASN missing or too small (IPv6 section likely absent) — run scripts/build-asn.sh." >&2
+  exit 1
+fi
+echo "==> ASN database bundled ($(stat -f%z "$ASN") bytes)"
+
 # Guard against a version mismatch: the VERSION argument only names the DMG and
 # the appcast download URL, while the app's real CFBundleShortVersionString comes
 # from project.yml. If someone bumps the workflow input but forgets project.yml,

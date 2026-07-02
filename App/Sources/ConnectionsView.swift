@@ -164,6 +164,18 @@ struct ConnectionsView: View {
             .width(min: 160, ideal: 220)
             .customizationID("remote")
 
+            TableColumn("Network") { connection in
+                if let asn = ASN.info(for: connection.fiveTuple.destination.address) {
+                    Text(verbatim: asn.organization)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                        .foregroundStyle(.secondary)
+                        .help(Text(verbatim: "\(asn.organization) · AS\(asn.number)"))
+                }
+            }
+            .width(min: 80, ideal: 140)
+            .customizationID("network")
+
             TableColumn("In", value: \.bytesIn) { connection in
                 Text(Format.bytes(connection.bytesIn))
                     .font(Theme.mono(11)).monospacedDigit()
@@ -294,6 +306,8 @@ struct ConnectionsView: View {
         let needle = query.lowercased()
         if connection.app.displayName.lowercased().contains(needle) { return true }
         if remoteLabel(connection).lowercased().contains(needle) { return true }
+        if let asn = ASN.info(for: connection.fiveTuple.destination.address),
+           asn.organization.lowercased().contains(needle) { return true }
         return false
     }
 }

@@ -29,6 +29,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         model.start()
         ProxyInfo.refresh()
         Task.detached(priority: .background) { await GeoIP.updateIfNeeded() }
+        Task.detached(priority: .background) { await ASN.updateIfNeeded() }
         Task.detached(priority: .background) { await Threat.updateIfNeeded() }
 
         NotificationCenter.default.addObserver(
