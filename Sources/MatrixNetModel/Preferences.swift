@@ -21,6 +21,7 @@ public struct Preferences {
         case newDestinationAlertsEnabled = "pref.newDestinationAlertsEnabled"
         case proxyGeoResolutionEnabled = "pref.proxyGeoResolutionEnabled"
         case dnsLeakAlertsEnabled = "pref.dnsLeakAlertsEnabled"
+        case lanDiscoveryEnabled = "pref.lanDiscoveryEnabled"
     }
 
     private let defaults: UserDefaults
@@ -119,6 +120,14 @@ public struct Preferences {
     public var dnsLeakAlertsEnabled: Bool {
         get { bool(.dnsLeakAlertsEnabled, default: true) }
         nonmutating set { setBool(newValue, .dnsLeakAlertsEnabled) }
+    }
+
+    /// Whether the opt-in local-network (Bonjour) device discovery is on. Off by
+    /// default because browsing triggers the macOS local-network permission
+    /// prompt — MatrixNet stays fully passive until the user asks for it.
+    public var lanDiscoveryEnabled: Bool {
+        get { bool(.lanDiscoveryEnabled, default: false) }
+        nonmutating set { setBool(newValue, .lanDiscoveryEnabled) }
     }
 
     /// The ISO-2 region used as the Map's "home" anchor, or `nil` to follow the

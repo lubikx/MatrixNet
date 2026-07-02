@@ -11,6 +11,7 @@ struct RootView: View {
         case connections
         case map
         case packets
+        case lan
         case history
 
         var id: String {
@@ -24,6 +25,7 @@ struct RootView: View {
             case .connections: "Connections"
             case .map: "Map"
             case .packets: "Packets"
+            case .lan: "Local Network"
             case .history: "History"
             }
         }
@@ -35,6 +37,7 @@ struct RootView: View {
             case .connections: "point.3.connected.trianglepath.dotted"
             case .map: "globe"
             case .packets: "scope"
+            case .lan: "wifi.router"
             case .history: "clock.arrow.circlepath"
             }
         }
@@ -55,6 +58,7 @@ struct RootView: View {
             case .connections: ConnectionsView()
             case .map: GlobeView()
             case .packets: PacketsView()
+            case .lan: LANView()
             case .history: HistoryView()
             }
         }

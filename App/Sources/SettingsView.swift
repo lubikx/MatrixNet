@@ -37,6 +37,8 @@ private struct GeneralSettings: View {
     private var newDestinationAlerts = false
     @AppStorage(Preferences.Key.dnsLeakAlertsEnabled.rawValue, store: SharedMetricsStore.sharedDefaults)
     private var dnsLeakAlerts = true
+    @AppStorage(Preferences.Key.lanDiscoveryEnabled.rawValue, store: SharedMetricsStore.sharedDefaults)
+    private var lanDiscovery = false
     @AppStorage(Preferences.Key.proxyGeoResolutionEnabled.rawValue, store: SharedMetricsStore.sharedDefaults)
     private var proxyGeoResolution = true
     @AppStorage(Preferences.Key.homeRegion.rawValue, store: SharedMetricsStore.sharedDefaults)
@@ -103,6 +105,15 @@ private struct GeneralSettings: View {
                     }
             } footer: {
                 Text("Alert when a known app first reaches a country it has never reached before.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            Section {
+                Toggle("Discover local network devices", isOn: $lanDiscovery)
+            } footer: {
+                Text("Browse Bonjour for printers, speakers, and other devices on your network. "
+                    + "Off by default — enabling it asks for macOS local-network permission.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

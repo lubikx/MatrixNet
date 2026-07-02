@@ -87,6 +87,32 @@ targets:
         CFBundleVersion: "55"
         LSMinimumSystemVersion: "26.0"
         CFBundleLocalizations: [en, zh-Hans, zh-Hant, ja, ko, fr, de, es]
+        # Local-network (Bonjour) discovery — opt-in in the Local Network tab.
+        # The usage string is shown on the macOS permission prompt; the Bonjour
+        # service list is required for NWBrowser to resolve these types.
+        NSLocalNetworkUsageDescription: "MatrixNet can discover devices on your local network — printers, media receivers, smart-home hubs, and file shares — when you enable it in the Local Network tab."
+        NSBonjourServices:
+          - "_airplay._tcp"
+          - "_raop._tcp"
+          - "_googlecast._tcp"
+          - "_spotify-connect._tcp"
+          - "_ipp._tcp"
+          - "_ipps._tcp"
+          - "_printer._tcp"
+          - "_pdl-datastream._tcp"
+          - "_scanner._tcp"
+          - "_ssh._tcp"
+          - "_sftp-ssh._tcp"
+          - "_rfb._tcp"
+          - "_companion-link._tcp"
+          - "_device-info._tcp"
+          - "_homekit._tcp"
+          - "_hap._tcp"
+          - "_matter._tcp"
+          - "_smb._tcp"
+          - "_afpovertcp._tcp"
+          - "_nfs._tcp"
+          - "_adisk._tcp"
         # Sparkle auto-update. Appcast is published as a stable GitHub "latest
         # release" asset; the EdDSA public key verifies every downloaded update.
         SUFeedURL: "https://github.com/MatrixReligio/MatrixNet/releases/latest/download/appcast.xml"
