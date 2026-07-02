@@ -19,10 +19,13 @@ public enum ThreatUpdatePolicy {
     }
 
     /// Validates that downloaded bytes are a well-formed, non-empty threat
-    /// database before they replace the current one.
+    /// database before they replace the current one. Requires the format-v2
+    /// Tor-exit section: the rolling `threatlist-latest` asset is always built
+    /// with it, so a file lacking it is a stale v1 build that must not replace
+    /// a current bundle and erase Tor-exit coverage.
     public static func isValidDatabase(_ data: Data) -> Bool {
         guard let database = ThreatDatabase(data: data) else { return false }
-        return !database.isEmpty
+        return database.hasBlocklist && database.hasTorExits
     }
 
     /// Whether to attempt a download now. Downloads when forced, when no usable

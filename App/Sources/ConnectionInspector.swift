@@ -55,6 +55,13 @@ struct ConnectionInspector: View {
                                 .font(.callout.weight(.medium))
                         }
                     }
+                    if Threat.isTorExit(connection.fiveTuple.destination.address) {
+                        LabeledContent("Tor") {
+                            Label("Tor exit node", systemImage: "point.3.filled.connected.trianglepath.dotted")
+                                .foregroundStyle(Theme.advisory)
+                                .font(.callout.weight(.medium))
+                        }
+                    }
                 }
                 Section("Traffic") {
                     LabeledContent("Received") { mono(Format.bytes(connection.bytesIn)) }

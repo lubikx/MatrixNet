@@ -141,5 +141,10 @@ let package = Package(
             dependencies: ["MatrixNetASN", "MatrixNetModel"],
             path: "Tools/ASNConvert"
         ),
+        .executableTarget(
+            name: "ThreatConvert",
+            dependencies: ["MatrixNetThreat", "MatrixNetModel"],
+            path: "Tools/ThreatConvert"
+        ),
     ]
 )

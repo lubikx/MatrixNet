@@ -30,6 +30,12 @@ enum Threat {
             return database?.contains(address) ?? false
         }
 
+        func categories(for address: IPAddress) -> Set<ThreatCategory> {
+            lock.lock()
+            defer { lock.unlock() }
+            return database?.categories(for: address) ?? []
+        }
+
         func replace(with database: ThreatDatabase) {
             lock.lock()
             self.database = database
@@ -56,9 +62,20 @@ enum Threat {
     )!
     private static let lastCheckedKey = "ThreatListLastChecked"
 
-    /// Whether the address is on the threat list.
+    /// Whether the address is on the malicious-IP blocklist. Tor-exit
+    /// membership is advisory context and deliberately does not count.
     static func isThreat(_ address: IPAddress) -> Bool {
         storage.contains(address)
+    }
+
+    /// Every list the address appears on (blocklist and/or Tor exit).
+    static func categories(for address: IPAddress) -> Set<ThreatCategory> {
+        storage.categories(for: address)
+    }
+
+    /// Whether the address is a known Tor exit node.
+    static func isTorExit(_ address: IPAddress) -> Bool {
+        storage.categories(for: address).contains(.torExit)
     }
 
     /// When the list was last checked for an update (shown in Settings).

@@ -51,6 +51,86 @@ struct ThreatDatabaseTests {
         #expect(database.isEmpty)
         #expect(try !database.contains(#require(IPAddress("8.8.8.8"))))
     }
+
+    // MARK: - Categories (format v2)
+
+    private func categorised() -> ThreatDatabase {
+        ThreatDatabase(
+            addresses: [value("8.8.8.8"), value("203.0.113.7")],
+            torExits: [value("203.0.113.7"), value("192.0.2.99")]
+        )
+    }
+
+    @Test("categorises addresses as blocklist, tor exit, both, or neither")
+    func categories() throws {
+        let database = categorised()
+        #expect(try database.categories(for: #require(IPAddress("8.8.8.8"))) == [.blocklist])
+        #expect(try database.categories(for: #require(IPAddress("203.0.113.7"))) == [.blocklist, .torExit])
+        #expect(try database.categories(for: #require(IPAddress("192.0.2.99"))) == [.torExit])
+        #expect(try database.categories(for: #require(IPAddress("1.1.1.1"))).isEmpty)
+        #expect(try database.categories(for: #require(IPAddress("2606:4700:4700::1111"))).isEmpty)
+    }
+
+    @Test("a tor-only address is not a blocklist threat")
+    func torOnlyIsNotBlocklist() throws {
+        let database = categorised()
+        #expect(try !database.contains(#require(IPAddress("192.0.2.99"))))
+        #expect(database.hasTorExits)
+        #expect(!sample().hasTorExits)
+    }
+
+    @Test("v2 round-trip preserves both sections")
+    func v2RoundTrip() throws {
+        let parsed = try #require(ThreatDatabase(data: categorised().serialized()))
+        #expect(try parsed.categories(for: #require(IPAddress("203.0.113.7"))) == [.blocklist, .torExit])
+        #expect(try parsed.categories(for: #require(IPAddress("192.0.2.99"))) == [.torExit])
+        #expect(parsed.count == 2)
+        #expect(parsed.hasTorExits)
+    }
+
+    @Test("legacy v1 bytes parse with an empty tor section")
+    func v1Compatibility() throws {
+        // A true v1 file is exactly the blocklist head with no tail at all.
+        var v1 = Data()
+        func append(_ value: UInt32) {
+            for shift in stride(from: 24, through: 0, by: -8) {
+                v1.append(UInt8(value >> UInt32(shift) & 0xFF))
+            }
+        }
+        let sorted = [value("203.0.113.7"), value("8.8.8.8"), value("198.51.100.23")].sorted()
+        append(UInt32(sorted.count))
+        sorted.forEach(append)
+
+        let parsed = try #require(ThreatDatabase(data: v1))
+        #expect(try parsed.contains(#require(IPAddress("8.8.8.8"))))
+        #expect(!parsed.hasTorExits)
+        #expect(try parsed.categories(for: #require(IPAddress("8.8.8.8"))) == [.blocklist])
+    }
+
+    @Test("v1 readers see only the sorted blocklist head of a v2 file")
+    func v1ReaderForwardCompatibility() {
+        let bytes = [UInt8](categorised().serialized())
+        /// Parse the head exactly the way the shipped v1 reader does.
+        func readUInt32(_ offset: Int) -> UInt32 {
+            (0 ..< 4).reduce(UInt32(0)) { $0 << 8 | UInt32(bytes[offset + $1]) }
+        }
+        let count = Int(readUInt32(0))
+        #expect(count == 2)
+        #expect(bytes.count >= 4 + count * 4) // the v1 guard the old reader applies
+        let head = (0 ..< count).map { readUInt32(4 + $0 * 4) }
+        #expect(head == head.sorted())
+        #expect(head.contains(value("8.8.8.8")))
+        #expect(!head.contains(value("192.0.2.99"))) // tor-only stays out of the v1 head
+    }
+
+    @Test("rejects a truncated tor tail")
+    func truncatedTorTail() {
+        let good = categorised().serialized()
+        #expect(ThreatDatabase(data: good.prefix(good.count - 1)) == nil)
+        // A v1 head whose appended tail claims records it does not carry.
+        let claimed = Data([0, 0, 0, 1, 0, 0, 0, 42, 0, 0, 0, 5])
+        #expect(ThreatDatabase(data: claimed) == nil)
+    }
 }
 
 @Suite("ThreatUpdatePolicy")
@@ -69,10 +149,13 @@ struct ThreatUpdatePolicyTests {
         #expect(ThreatUpdatePolicy.shouldCheck(now: now, lastChecked: old))
     }
 
-    @Test("validates non-empty well-formed databases only")
+    @Test("validates only well-formed v2 databases carrying both sections")
     func validation() {
-        let good = ThreatDatabase(addresses: [1, 2, 3]).serialized()
+        let good = ThreatDatabase(addresses: [1, 2, 3], torExits: [9]).serialized()
         #expect(ThreatUpdatePolicy.isValidDatabase(good))
+        // A tor-less file is a stale v1 build: rejecting it keeps the rolling
+        // asset from erasing tor-exit coverage after the format upgrade.
+        #expect(!ThreatUpdatePolicy.isValidDatabase(ThreatDatabase(addresses: [1, 2, 3]).serialized()))
         #expect(!ThreatUpdatePolicy.isValidDatabase(ThreatDatabase(addresses: []).serialized()))
         #expect(!ThreatUpdatePolicy.isValidDatabase(Data([0, 1])))
     }

@@ -273,6 +273,12 @@ struct ConnectionsView: View {
                         .foregroundStyle(Theme.danger)
                         .help("On a public threat-intelligence blocklist (IPsum).")
                 }
+                if Threat.isTorExit(connection.fiveTuple.destination.address) {
+                    Image(systemName: "point.3.filled.connected.trianglepath.dotted")
+                        .font(.caption2)
+                        .foregroundStyle(Theme.advisory)
+                        .help("This remote address is a known Tor exit node.")
+                }
                 if let flag = GeoIP.flag(for: connection.fiveTuple.destination.address) {
                     Text(flag)
                 }

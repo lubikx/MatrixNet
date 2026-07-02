@@ -1,64 +1,60 @@
-// Converts the public-domain IPsum aggregate (one IPv4 per line, optionally with
-// a trailing count column; lines starting with '#' are comments) into
-// MatrixNet's compact binary threat table: UInt32 count, then `count` big-endian
-// UInt32 IPv4 addresses, sorted ascending. IPv6 lines are skipped.
+import Foundation
+import MatrixNetModel
+import MatrixNetThreat
+
+// Converts the public-domain IPsum aggregate plus the Tor bulk exit list into
+// MatrixNet's compact binary threat table (format v2: the v1 blocklist table
+// with an appended Tor-exit section; format documented on `ThreatDatabase`).
+// Run via `scripts/build-threatlist.sh`.
 //
 // IPsum (https://github.com/stamparm/ipsum) is released under the Unlicense
-// (public domain).
+// (public domain). The Tor exit list comes from check.torproject.org.
 //
-// Usage: swift Tools/ThreatConvert/main.swift <input.txt> <output.dat>
-import Darwin
-import Foundation
+// Usage: ThreatConvert <ipsum.txt> <torexits.txt> <output.dat>
 
-guard CommandLine.arguments.count == 3 else {
-    print("usage: ThreatConvert <input.txt> <output.dat>")
-    exit(1)
+let arguments = CommandLine.arguments
+guard arguments.count == 4 else {
+    FileHandle.standardError.write(Data("usage: ThreatConvert <ipsum.txt> <torexits.txt> <output.dat>\n".utf8))
+    exit(2)
 }
 
-let inputPath = CommandLine.arguments[1]
-let outputPath = CommandLine.arguments[2]
-
-func ipv4Value(_ text: String) -> UInt32? {
-    guard !text.contains(":") else { return nil } // IPv6 -> skip
-    var addr = in_addr()
-    guard inet_pton(AF_INET, text, &addr) == 1 else { return nil }
-    return UInt32(bigEndian: addr.s_addr)
-}
-
-guard let content = try? String(contentsOfFile: inputPath, encoding: .utf8) else {
-    print("cannot read \(inputPath)")
-    exit(1)
-}
-
-var addresses = Set<UInt32>()
-for rawLine in content.split(separator: "\n") {
-    let line = rawLine.trimmingCharacters(in: .whitespaces)
-    guard !line.isEmpty, !line.hasPrefix("#") else { continue }
-    // IPsum lines are "IP" or "IP<TAB>count"; take the first whitespace field.
-    let first = line.split(whereSeparator: { $0 == " " || $0 == "\t" }).first.map(String.init) ?? line
-    if let value = ipv4Value(first) {
+/// Parses one-IPv4-per-line text (optional trailing columns; `#` comments),
+/// returning the addresses as sorted 32-bit values. IPv6 lines are skipped.
+func parseAddresses(path: String) -> [UInt32]? {
+    guard let content = try? String(contentsOfFile: path, encoding: .utf8) else { return nil }
+    var addresses = Set<UInt32>()
+    for rawLine in content.split(separator: "\n") {
+        let line = rawLine.trimmingCharacters(in: .whitespaces)
+        guard !line.isEmpty, !line.hasPrefix("#") else { continue }
+        // Lines are "IP" or "IP<TAB>count"; take the first whitespace field.
+        let first = line.split(whereSeparator: { $0 == " " || $0 == "\t" }).first.map(String.init) ?? line
+        guard case let .v4(value)? = IPAddress(first) else { continue }
         addresses.insert(value)
     }
+    return addresses.sorted()
 }
 
-let sorted = addresses.sorted()
-
-var data = Data()
-func appendU32(_ value: UInt32) {
-    for shift in stride(from: 24, through: 0, by: -8) {
-        data.append(UInt8(value >> UInt32(shift) & 0xFF))
-    }
+guard let blocklist = parseAddresses(path: arguments[1]) else {
+    FileHandle.standardError.write(Data("cannot read \(arguments[1])\n".utf8))
+    exit(1)
 }
 
-appendU32(UInt32(sorted.count))
-for address in sorted {
-    appendU32(address)
+guard let torExits = parseAddresses(path: arguments[2]) else {
+    FileHandle.standardError.write(Data("cannot read \(arguments[2])\n".utf8))
+    exit(1)
 }
 
+guard !blocklist.isEmpty, !torExits.isEmpty else {
+    FileHandle.standardError.write(Data("error: a source parsed to zero addresses; refusing to write\n".utf8))
+    exit(1)
+}
+
+let data = ThreatDatabase(addresses: blocklist, torExits: torExits).serialized()
 do {
-    try data.write(to: URL(fileURLWithPath: outputPath))
-    print("wrote \(sorted.count) IPv4 threat addresses (\(data.count) bytes) to \(outputPath)")
+    try data.write(to: URL(fileURLWithPath: arguments[3]))
+    print("wrote \(blocklist.count) blocklist + \(torExits.count) tor-exit IPv4 addresses "
+        + "(\(data.count) bytes) to \(arguments[3])")
 } catch {
-    print("write failed: \(error)")
+    FileHandle.standardError.write(Data("write failed: \(error)\n".utf8))
     exit(1)
 }
