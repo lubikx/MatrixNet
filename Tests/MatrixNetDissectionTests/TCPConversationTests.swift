@@ -111,6 +111,6 @@ struct ApplicationPayloadTests {
         )
         #expect(dissected.applicationPayload == payload)
         // Fast path: the field trees are still elided.
-        #expect(dissected.layers.allSatisfy { $0.fields.isEmpty })
+        #expect(dissected.layers.allSatisfy(\.fields.isEmpty))
     }
 }
