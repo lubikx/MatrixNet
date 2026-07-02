@@ -108,6 +108,14 @@ public final class AppModel {
     var lastCompactedHour: Date?
     private let destinationBaselineStore: DestinationBaselineStore?
     private var knownDestinations: [String: AppBaseline] = [:]
+    /// Per-app behavioural profiles (seen ASNs and ports) for anomaly scoring,
+    /// persisted as JSON. Loaded at init, throttled-saved as it grows. Internal
+    /// so the behaviour logic in AppModel+Behavior.swift can reach it.
+    var behaviorProfiles: [String: AppBehaviorProfile] = BehaviorBaselineStore.load()
+    /// Apps that have exhibited a behavioural anomaly this session (new network
+    /// operator or port), for the Connection Inspector to surface.
+    var behaviorAnomaliesByApp: [String: [BehaviorAnomaly]] = [:]
+    var lastBehaviorSave = Date.distantPast
     private let fingerprintStore: FingerprintStore?
     /// Per-app TLS client fingerprints, loaded from the store and refreshed on
     /// each flush. Read by the connection inspector. Populated only while packet
@@ -277,6 +285,7 @@ public final class AppModel {
             enabled: preferences.threatNotificationsEnabled
         )
         detectNewDestinations(now: Date())
+        updateBehaviorBaseline(connections: enriched, now: Date())
         evaluateWatchpoints(connections: enriched, threats: threats)
 
         refreshOverview(connections: enriched, threats: threats, hostnames: hostnames)
@@ -388,49 +397,6 @@ public final class AppModel {
                 watchpoints?.handle(app: app, trigger: .newCountry, detail: region, now: now)
             }
         }
-    }
-
-    /// Feeds the current connections' facts to the watchpoint engine: threat and
-    /// Tor-exit hits, and unsigned processes making connections. Cheap-guarded so
-    /// nothing is computed unless a rule listens.
-    private func evaluateWatchpoints(connections: [Connection], threats: [Connection]) {
-        guard let watchpoints else { return }
-        let now = Date()
-        if watchpoints.hasEnabledRule(for: .threatConnection) {
-            for connection in threats {
-                watchpoints.handle(
-                    app: connection.app.displayName,
-                    trigger: .threatConnection,
-                    detail: connection.remoteHostname ?? connection.fiveTuple.destination.address.description,
-                    now: now
-                )
-            }
-        }
-        if watchpoints.hasEnabledRule(for: .torExit) {
-            for connection in connections
-                where connection.state == .active
-                && Threat.isTorExit(connection.fiveTuple.destination.address) {
-                watchpoints.handle(
-                    app: connection.app.displayName,
-                    trigger: .torExit,
-                    detail: connection.remoteHostname ?? connection.fiveTuple.destination.address.description,
-                    now: now
-                )
-            }
-        }
-        if watchpoints.hasEnabledRule(for: .unsignedProcess) {
-            for connection in connections
-                where connection.state == .active
-                && CodeSignatureInspector.status(for: connection.app)?.isUntrusted == true {
-                watchpoints.handle(
-                    app: connection.app.displayName,
-                    trigger: .unsignedProcess,
-                    detail: connection.app.displayName,
-                    now: now
-                )
-            }
-        }
-        watchpoints.tickUploads(topApps.map { (app: $0.app.displayName, bytesOut: $0.bytesOut) }, now: now)
     }
 
     /// Adds an (app, country) to the in-memory baseline and the persistent store.

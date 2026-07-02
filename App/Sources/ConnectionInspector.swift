@@ -20,6 +20,10 @@ struct ConnectionInspector: View {
                     if let signature = CodeSignatureInspector.status(for: connection.app) {
                         LabeledContent("Signature") { signatureLabel(signature) }
                     }
+                    let anomalies = model.behaviorAnomalies(forApp: connection.app.displayName)
+                    if !anomalies.isEmpty {
+                        LabeledContent("Behavior") { anomalyLabel(anomalies) }
+                    }
                 }
                 Section("Flow") {
                     LabeledContent("Protocol", value: connection.fiveTuple.proto.displayName)
@@ -145,6 +149,21 @@ struct ConnectionInspector: View {
                     .font(.callout)
             }
         }
+    }
+
+    /// Summarises behavioural anomalies — the app reached a network operator or
+    /// port it had not used before this session.
+    @ViewBuilder
+    private func anomalyLabel(_ anomalies: [BehaviorAnomaly]) -> some View {
+        let hasASN = anomalies.contains { if case .newASN = $0 { true } else { false } }
+        let hasPort = anomalies.contains { if case .newPort = $0 { true } else { false } }
+        let text = hasASN && hasPort
+            ? String(localized: "New network and port for this app")
+            : (hasASN ? String(localized: "New network for this app")
+                : String(localized: "New port for this app"))
+        Label(text, systemImage: "sparkle.magnifyingglass")
+            .foregroundStyle(Theme.advisory)
+            .font(.callout.weight(.medium))
     }
 
     /// Renders a process's code-signature trust, flagging unsigned/ad-hoc
