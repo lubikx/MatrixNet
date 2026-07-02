@@ -9,6 +9,7 @@ struct PKTAPParserTests {
     private func frame(
         headerLength: UInt32 = 156,
         dlt: UInt32 = 1,
+        ifname: String = "en0",
         flags: UInt32 = 0x1,
         pid: Int32 = 1234,
         comm: String = "curl",
@@ -22,6 +23,9 @@ struct PKTAPParserTests {
         }
         putU32(headerLength, at: 0)
         putU32(dlt, at: 8)
+        for (index, byte) in Array(ifname.utf8).enumerated() where index < 23 {
+            header[12 + index] = byte
+        }
         putU32(flags, at: 36)
         putU32(UInt32(bitPattern: pid), at: 52)
         for (index, byte) in Array(comm.utf8).enumerated() where index < 16 {
@@ -37,6 +41,13 @@ struct PKTAPParserTests {
         #expect(packet.processName == "curl")
         #expect(packet.dlt == 1)
         #expect(packet.payload == [0xAA, 0xBB, 0xCC])
+    }
+
+    @Test("parses the capture interface name (pth_ifname)")
+    func parsesInterface() throws {
+        #expect(try #require(PKTAPParser.parse(frame(ifname: "en0"))).interfaceName == "en0")
+        #expect(try #require(PKTAPParser.parse(frame(ifname: "utun10"))).interfaceName == "utun10")
+        #expect(try #require(PKTAPParser.parse(frame(ifname: ""))).interfaceName.isEmpty)
     }
 
     @Test("maps direction flags (0x1 outgoing, 0x2 incoming)")

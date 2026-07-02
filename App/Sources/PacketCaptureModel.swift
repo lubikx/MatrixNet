@@ -45,6 +45,13 @@ final class PacketCaptureModel: NSObject, CaptureClient, @unchecked Sendable {
     private(set) var lastError: String?
     private(set) var packets: [PacketRow] = []
 
+    /// Apps currently observed leaking cleartext DNS past the system tunnel,
+    /// keyed by app name (most-recent wins). Populated only while capturing;
+    /// cleared when capture ends.
+    private(set) var dnsLeaks: [DNSLeakEvent] = []
+    private var dnsLeakByApp: [String: DNSLeakEvent] = [:]
+    private let dnsLeakNotifier = DNSLeakNotifier()
+
     /// The connection aggregator captured packets are attributed to (set at
     /// launch). Lets the connections table and top talkers show real per-flow
     /// bytes while capturing — even traffic a proxy hides from NetworkStatistics.
@@ -167,6 +174,8 @@ final class PacketCaptureModel: NSObject, CaptureClient, @unchecked Sendable {
     /// freezing at the last captured totals (idempotent; also fired when the
     /// helper connection dies mid-capture).
     private func endAttributionSession() {
+        dnsLeaks.removeAll()
+        dnsLeakByApp.removeAll()
         guard let attribution else { return }
         Task { await attribution.endCaptureSession() }
     }
@@ -234,7 +243,38 @@ final class PacketCaptureModel: NSObject, CaptureClient, @unchecked Sendable {
         if packets.count > maxPackets {
             packets.removeFirst(packets.count - maxPackets)
         }
+        detectDNSLeaks(rows)
         attribute(rows)
+    }
+
+    /// Flags cleartext DNS that escaped the system tunnel on a physical
+    /// interface (DNS leak). Uses per-packet ground truth from PKTAP — the
+    /// egress interface and direction — so a fake-IP proxy cannot mask it.
+    private func detectDNSLeaks(_ rows: [DissectedRow]) {
+        guard ProxyInfo.isSystemTunneled else { return }
+        let enabled = Preferences(defaults: SharedMetricsStore.sharedDefaults ?? .standard).dnsLeakAlertsEnabled
+        for row in rows {
+            guard let tuple = row.dissected.fiveTuple else { continue }
+            let processName = fullProcessName(pid: row.packet.pid, fallback: row.packet.processName)
+            let observation = DNSLeakDetector.Observation(
+                proto: tuple.proto,
+                destination: tuple.destination,
+                direction: direction(from: row.packet.direction),
+                interfaceName: row.packet.interfaceName,
+                isTunnelProcess: ProxyInfo.isTunnel(processName)
+            )
+            guard DNSLeakDetector.isLeak(observation, systemTunneled: true) else { continue }
+            let event = DNSLeakEvent(
+                app: processName,
+                destination: tuple.destination.address.description,
+                interfaceName: row.packet.interfaceName,
+                lastSeen: Date(timeIntervalSince1970: row.packet.timestamp)
+            )
+            dnsLeakByApp[processName] = event
+            dnsLeakNotifier.notify(event, enabled: enabled)
+        }
+        let merged = dnsLeakByApp.values.sorted { $0.app < $1.app }
+        if merged != dnsLeaks { dnsLeaks = merged }
     }
 
     /// Resolves a process's full name from its PID via `proc_pidpath` (cached),

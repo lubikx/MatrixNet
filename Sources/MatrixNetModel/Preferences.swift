@@ -20,6 +20,7 @@ public struct Preferences {
         case billingCycleResetDay = "pref.billingCycleResetDay"
         case newDestinationAlertsEnabled = "pref.newDestinationAlertsEnabled"
         case proxyGeoResolutionEnabled = "pref.proxyGeoResolutionEnabled"
+        case dnsLeakAlertsEnabled = "pref.dnsLeakAlertsEnabled"
     }
 
     private let defaults: UserDefaults
@@ -110,6 +111,14 @@ public struct Preferences {
     public var proxyGeoResolutionEnabled: Bool {
         get { bool(.proxyGeoResolutionEnabled, default: true) }
         nonmutating set { setBool(newValue, .proxyGeoResolutionEnabled) }
+    }
+
+    /// Whether to post a system notification when cleartext DNS leaks out a
+    /// physical interface while the system routes through a VPN/proxy tunnel.
+    /// Only meaningful while packet capture is running.
+    public var dnsLeakAlertsEnabled: Bool {
+        get { bool(.dnsLeakAlertsEnabled, default: true) }
+        nonmutating set { setBool(newValue, .dnsLeakAlertsEnabled) }
     }
 
     /// The ISO-2 region used as the Map's "home" anchor, or `nil` to follow the

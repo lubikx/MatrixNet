@@ -92,6 +92,9 @@ struct PacketsView: View {
                 if let error = capture.lastError {
                     captureBanner(error)
                 }
+                if !capture.dnsLeaks.isEmpty {
+                    dnsLeakBanner(capture.dnsLeaks)
+                }
                 if selection != nil {
                     pausedBanner
                 }
@@ -163,6 +166,22 @@ struct PacketsView: View {
         }
         .padding(8)
         .background(Theme.advisory.opacity(0.12))
+    }
+
+    /// Warns when cleartext DNS is escaping the system's VPN/proxy tunnel — a
+    /// privacy hole even while everything else is tunnelled.
+    private func dnsLeakBanner(_ leaks: [DNSLeakEvent]) -> some View {
+        let apps = leaks.map(\.app).joined(separator: ", ")
+        return HStack(spacing: 8) {
+            Image(systemName: "drop.triangle.fill").foregroundStyle(Theme.danger)
+            VStack(alignment: .leading, spacing: 1) {
+                Text("DNS leaking past the VPN tunnel").font(.caption.weight(.medium))
+                Text(verbatim: apps).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+            }
+            Spacer()
+        }
+        .padding(8)
+        .background(Theme.danger.opacity(0.12))
     }
 
     private var packetList: some View {

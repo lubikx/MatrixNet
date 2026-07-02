@@ -170,6 +170,7 @@ final class PKTAPCaptureEngine: @unchecked Sendable {
                 timestamp: record.timestamp,
                 pid: pktap.pid,
                 processName: pktap.processName,
+                interfaceName: pktap.interfaceName,
                 direction: directionByte(pktap.direction),
                 dlt: pktap.dlt,
                 originalLength: pktap.payload.count,

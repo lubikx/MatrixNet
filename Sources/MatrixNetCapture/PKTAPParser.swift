@@ -6,6 +6,8 @@ import MatrixNetModel
 public struct PKTAPPacket: Sendable, Equatable {
     public let pid: Int32
     public let processName: String
+    /// The interface the packet crossed (pth_ifname, e.g. "en0" or "utun4").
+    public let interfaceName: String
     public let direction: TrafficDirection
     /// DLT of the inner packet (e.g. DLT_EN10MB = 1, DLT_RAW = 12).
     public let dlt: UInt32
@@ -22,6 +24,8 @@ public enum PKTAPParser {
     private enum Offset {
         static let length = 0 // pth_length: uint32
         static let dlt = 8 // pth_dlt: uint32
+        static let ifname = 12 // pth_ifname: char[PKTAP_IFXNAMESIZE = 24]
+        static let ifnameLength = 24
         static let flags = 36 // pth_flags: uint32
         static let pid = 52 // pth_pid: pid_t (int32)
         static let comm = 56 // pth_comm: char[17]
@@ -47,6 +51,7 @@ public enum PKTAPParser {
         guard headerLength >= Offset.minimumHeader, headerLength <= bytes.count else { return nil }
 
         let commBytes = bytes[Offset.comm ..< Offset.comm + Offset.commLength].prefix { $0 != 0 }
+        let ifnameBytes = bytes[Offset.ifname ..< Offset.ifname + Offset.ifnameLength].prefix { $0 != 0 }
         let flags = u32(Offset.flags)
         let direction: TrafficDirection = if flags & flagOutgoing != 0 {
             .outbound
@@ -59,6 +64,7 @@ public enum PKTAPParser {
         return PKTAPPacket(
             pid: Int32(bitPattern: u32(Offset.pid)),
             processName: String(bytes: commBytes, encoding: .utf8) ?? "",
+            interfaceName: String(bytes: ifnameBytes, encoding: .utf8) ?? "",
             direction: direction,
             dlt: u32(Offset.dlt),
             payload: Array(bytes[headerLength...])

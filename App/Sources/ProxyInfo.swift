@@ -33,6 +33,12 @@ enum ProxyInfo {
             self.systemTunneled = systemTunneled
             lock.unlock()
         }
+
+        var isSystemTunneled: Bool {
+            lock.lock()
+            defer { lock.unlock() }
+            return systemTunneled
+        }
     }
 
     private static let storage = Storage(
@@ -49,6 +55,12 @@ enum ProxyInfo {
     /// Whether a process is a VPN/tunnel carrier (it relays other apps' traffic).
     static func isTunnel(_ processName: String) -> Bool {
         TunnelProcess.isTunnel(processName)
+    }
+
+    /// Whether the system's default route currently egresses through a tunnel
+    /// (TUN-mode VPN/proxy). The basis for DNS-leak detection.
+    static var isSystemTunneled: Bool {
+        storage.isSystemTunneled
     }
 
     /// Re-reads the system proxy settings and default-route tunnel state (cheap;

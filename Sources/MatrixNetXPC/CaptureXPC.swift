@@ -15,6 +15,8 @@ public struct WirePacket: Codable, Sendable, Equatable {
     public let timestamp: Double
     public let pid: Int32
     public let processName: String
+    /// The interface the packet crossed (pth_ifname, e.g. "en0" or "utun4").
+    public let interfaceName: String
     /// 0 = unknown, 1 = outbound, 2 = inbound.
     public let direction: UInt8
     /// DLT of `data` (1 = Ethernet, 12 = raw IP).
@@ -26,6 +28,7 @@ public struct WirePacket: Codable, Sendable, Equatable {
         timestamp: Double,
         pid: Int32,
         processName: String,
+        interfaceName: String,
         direction: UInt8,
         dlt: UInt32,
         originalLength: Int,
@@ -34,6 +37,7 @@ public struct WirePacket: Codable, Sendable, Equatable {
         self.timestamp = timestamp
         self.pid = pid
         self.processName = processName
+        self.interfaceName = interfaceName
         self.direction = direction
         self.dlt = dlt
         self.originalLength = originalLength
@@ -54,13 +58,16 @@ public struct WirePacket: Codable, Sendable, Equatable {
 ///
 /// Layout: `UInt32 count`, then per packet — `Float64 timestamp`, `Int32 pid`,
 /// `UInt8 direction`, `UInt32 dlt`, `UInt32 originalLength`,
-/// `UInt32 nameLength` + UTF-8 name, `UInt32 dataLength` + raw bytes.
+/// `UInt32 nameLength` + UTF-8 name, `UInt32 ifaceLength` + UTF-8 interface,
+/// `UInt32 dataLength` + raw bytes.
 /// Helper and app always ship together in one build, so the framing needs no
 /// version negotiation (a stale helper is re-registered on update regardless).
 public enum WirePacketBatch {
     public static func encode(_ packets: [WirePacket]) -> Data {
         var out = Data()
-        out.reserveCapacity(packets.reduce(8) { $0 + 30 + $1.processName.utf8.count + $1.data.count })
+        out.reserveCapacity(packets.reduce(8) {
+            $0 + 34 + $1.processName.utf8.count + $1.interfaceName.utf8.count + $1.data.count
+        })
         appendU32(UInt32(truncatingIfNeeded: packets.count), to: &out)
         for packet in packets {
             appendU64(packet.timestamp.bitPattern, to: &out)
@@ -71,6 +78,9 @@ public enum WirePacketBatch {
             let name = Array(packet.processName.utf8)
             appendU32(UInt32(name.count), to: &out)
             out.append(contentsOf: name)
+            let iface = Array(packet.interfaceName.utf8)
+            appendU32(UInt32(iface.count), to: &out)
+            out.append(contentsOf: iface)
             appendU32(UInt32(packet.data.count), to: &out)
             out.append(packet.data)
         }
@@ -119,6 +129,9 @@ public enum WirePacketBatch {
                       let nameLength = readU32(), remaining(Int(nameLength)) else { return [] }
                 let name = String(bytes: raw[cursor ..< cursor + Int(nameLength)], encoding: .utf8) ?? ""
                 cursor += Int(nameLength)
+                guard let ifaceLength = readU32(), remaining(Int(ifaceLength)) else { return [] }
+                let iface = String(bytes: raw[cursor ..< cursor + Int(ifaceLength)], encoding: .utf8) ?? ""
+                cursor += Int(ifaceLength)
                 guard let dataLength = readU32(), remaining(Int(dataLength)) else { return [] }
                 let payload = Data(raw[cursor ..< cursor + Int(dataLength)])
                 cursor += Int(dataLength)
@@ -126,6 +139,7 @@ public enum WirePacketBatch {
                     timestamp: Double(bitPattern: timestamp),
                     pid: Int32(bitPattern: pid),
                     processName: name,
+                    interfaceName: iface,
                     direction: direction,
                     dlt: dlt,
                     originalLength: Int(originalLength),

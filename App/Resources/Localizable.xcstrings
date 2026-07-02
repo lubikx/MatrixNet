@@ -11457,6 +11457,236 @@
           }
         }
       }
+    },
+    "DNS leak detected": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DNS-Leck erkannt"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fuga de DNS detectada"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fuite DNS détectée"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DNSリークを検出"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DNS 유출 감지됨"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "检测到 DNS 泄漏"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "偵測到 DNS 洩漏"
+          }
+        }
+      }
+    },
+    "%@ sent cleartext DNS to %@ outside the VPN tunnel.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ hat Klartext-DNS an %2$@ außerhalb des VPN-Tunnels gesendet."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ envió DNS en texto plano a %2$@ fuera del túnel VPN."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ a envoyé du DNS en clair vers %2$@ en dehors du tunnel VPN."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ がVPNトンネル外の %2$@ へ平文DNSを送信しました。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@이(가) VPN 터널 밖의 %2$@(으)로 평문 DNS를 전송했습니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 向 VPN 隧道之外的 %2$@ 发送了明文 DNS。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 向 VPN 隧道之外的 %2$@ 傳送了明文 DNS。"
+          }
+        }
+      }
+    },
+    "DNS leaking past the VPN tunnel": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DNS umgeht den VPN-Tunnel"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DNS se filtra fuera del túnel VPN"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le DNS contourne le tunnel VPN"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DNSがVPNトンネルを回避しています"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DNS가 VPN 터널을 우회함"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DNS 正绕过 VPN 隧道"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DNS 正繞過 VPN 隧道"
+          }
+        }
+      }
+    },
+    "Notify about DNS leaks": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Über DNS-Lecks benachrichtigen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Avisar sobre fugas de DNS"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Signaler les fuites DNS"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DNSリークを通知"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DNS 유출 알림"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "提醒 DNS 泄漏"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "提醒 DNS 洩漏"
+          }
+        }
+      }
+    },
+    "While a VPN/proxy tunnel is active, warn when an app sends cleartext DNS outside it (visible to your network and ISP). Requires packet capture.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Warnt bei aktivem VPN-/Proxy-Tunnel, wenn eine App Klartext-DNS außerhalb davon sendet (für Ihr Netzwerk und Ihren Provider sichtbar). Erfordert Paketmitschnitt."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Con un túnel VPN/proxy activo, avisa cuando una app envía DNS en texto plano fuera de él (visible para tu red y tu ISP). Requiere captura de paquetes."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lorsqu’un tunnel VPN/proxy est actif, avertit quand une app envoie du DNS en clair en dehors (visible par votre réseau et votre FAI). Nécessite la capture de paquets."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "VPN/プロキシトンネルが有効なとき、アプリがその外へ平文DNSを送信すると警告します(ネットワークやISPから見えます)。パケットキャプチャが必要です。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "VPN/프록시 터널이 활성화된 동안 앱이 그 밖으로 평문 DNS를 보내면 경고합니다(네트워크와 ISP에 노출됨). 패킷 캡처가 필요합니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当 VPN/代理隧道启用时,若有 App 在隧道之外发送明文 DNS(会被本地网络和 ISP 看到)则发出警告。需要开启抓包。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "當 VPN/代理隧道啟用時,若有 App 在隧道之外傳送明文 DNS(會被本地網路和 ISP 看到)則發出警告。需要開啟封包擷取。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
