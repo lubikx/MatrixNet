@@ -45,6 +45,35 @@ struct GlobeGeometryTests {
         #expect(abs(middle.latitude - 5) < 0.0001)
     }
 
+    /// A 20°×10° rectangle straddling the antimeridian (170°E → 170°W). Raw
+    /// shoelace over ±170 longitudes would drag its centroid toward 0°.
+    private let datelineRect = [
+        MapCoordinate(longitude: 170, latitude: 0),
+        MapCoordinate(longitude: -170, latitude: 0),
+        MapCoordinate(longitude: -170, latitude: 10),
+        MapCoordinate(longitude: 170, latitude: 10)
+    ]
+
+    @Test("centroid of an antimeridian-crossing ring lands on the dateline, not at 0°")
+    func centroidAcrossDateline() {
+        let middle = GlobeGeometry.polygonCentroid(datelineRect)
+        #expect(abs(abs(middle.longitude) - 180) < 0.0001)
+        #expect(abs(middle.latitude - 5) < 0.0001)
+    }
+
+    @Test("ring area is computed in an unwrapped frame across the antimeridian")
+    func ringAreaAcrossDateline() {
+        // Same 20°×10° rectangle away from the dateline: both must measure 200.
+        let plain = [
+            MapCoordinate(longitude: 0, latitude: 0),
+            MapCoordinate(longitude: 20, latitude: 0),
+            MapCoordinate(longitude: 20, latitude: 10),
+            MapCoordinate(longitude: 0, latitude: 10)
+        ]
+        #expect(abs(GlobeGeometry.ringArea(plain) - 200) < 0.0001)
+        #expect(abs(GlobeGeometry.ringArea(datelineRect) - 200) < 0.0001)
+    }
+
     @Test("point-in-polygon includes inside and excludes outside")
     func contains() {
         #expect(GlobeGeometry.contains(unitSquare, MapCoordinate(longitude: 5, latitude: 5)))

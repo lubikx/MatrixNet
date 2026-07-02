@@ -33,15 +33,10 @@ func polygonRings(_ any: Any) -> [[MapCoordinate]] {
     (any as? [Any])?.map(ring) ?? []
 }
 
+// Ring areas come from the shared geometry (antimeridian-aware), so a country
+// whose largest ring crosses the dateline is still ranked by its true size.
 func ringArea(_ ring: [MapCoordinate]) -> Double {
-    guard ring.count > 2 else { return 0 }
-    var area = 0.0
-    for index in 0 ..< ring.count {
-        let a = ring[index]
-        let b = ring[(index + 1) % ring.count]
-        area += a.longitude * b.latitude - b.longitude * a.latitude
-    }
-    return abs(area) / 2
+    GlobeGeometry.ringArea(ring)
 }
 
 let data = try Data(contentsOf: URL(fileURLWithPath: inputPath))

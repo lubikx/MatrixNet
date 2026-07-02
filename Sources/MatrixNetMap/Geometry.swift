@@ -50,29 +50,73 @@ public enum EquirectangularProjection {
 
 /// Pure geometry helpers shared by the renderer and the dataset converter.
 public enum GlobeGeometry {
+    /// Longitudes shifted into a continuous frame around the ring's first
+    /// vertex, so a ring crossing the antimeridian (±180°) is measured as one
+    /// contiguous shape instead of two ±170° halves that cancel toward 0°.
+    /// Valid for rings spanning < 180° of longitude — true of every real
+    /// country ring.
+    private static func unwrappedLongitudes(_ ring: [MapCoordinate]) -> [Double] {
+        guard let reference = ring.first?.longitude else { return [] }
+        return ring.map { coordinate in
+            var longitude = coordinate.longitude
+            while longitude - reference > 180 { longitude -= 360 }
+            while longitude - reference < -180 { longitude += 360 }
+            return longitude
+        }
+    }
+
+    /// Wraps a longitude back into [-180, 180] after unwrapped arithmetic.
+    private static func normalizedLongitude(_ longitude: Double) -> Double {
+        var value = longitude
+        while value > 180 { value -= 360 }
+        while value < -180 { value += 360 }
+        return value
+    }
+
+    /// Shoelace area of a ring in degree² units, computed in the unwrapped
+    /// frame so antimeridian-crossing rings measure their true size (the
+    /// converter uses this to pick a country's largest ring).
+    public static func ringArea(_ ring: [MapCoordinate]) -> Double {
+        guard ring.count > 2 else { return 0 }
+        let longitudes = unwrappedLongitudes(ring)
+        var area = 0.0
+        for index in 0 ..< ring.count {
+            let nextIndex = (index + 1) % ring.count
+            area += longitudes[index] * ring[nextIndex].latitude
+                - longitudes[nextIndex] * ring[index].latitude
+        }
+        return abs(area) / 2
+    }
+
     /// Area-weighted centroid of a polygon ring (shoelace), falling back to the
-    /// vertex average for degenerate rings.
+    /// vertex average for degenerate rings. Computed in the unwrapped-longitude
+    /// frame so an antimeridian-crossing ring's centroid stays on the dateline
+    /// instead of being dragged toward 0°.
     public static func polygonCentroid(_ ring: [MapCoordinate]) -> MapCoordinate {
         let count = ring.count
         guard count > 0 else { return MapCoordinate(longitude: 0, latitude: 0) }
+        let longitudes = unwrappedLongitudes(ring)
         var area = 0.0
         var centroidX = 0.0
         var centroidY = 0.0
         for index in 0 ..< count {
-            let current = ring[index]
-            let next = ring[(index + 1) % count]
-            let cross = current.longitude * next.latitude - next.longitude * current.latitude
+            let nextIndex = (index + 1) % count
+            let cross = longitudes[index] * ring[nextIndex].latitude
+                - longitudes[nextIndex] * ring[index].latitude
             area += cross
-            centroidX += (current.longitude + next.longitude) * cross
-            centroidY += (current.latitude + next.latitude) * cross
+            centroidX += (longitudes[index] + longitudes[nextIndex]) * cross
+            centroidY += (ring[index].latitude + ring[nextIndex].latitude) * cross
         }
         area *= 0.5
         guard abs(area) > 1e-12 else {
-            let lon = ring.reduce(0) { $0 + $1.longitude } / Double(count)
+            let lon = longitudes.reduce(0, +) / Double(count)
             let lat = ring.reduce(0) { $0 + $1.latitude } / Double(count)
-            return MapCoordinate(longitude: lon, latitude: lat)
+            return MapCoordinate(longitude: normalizedLongitude(lon), latitude: lat)
         }
-        return MapCoordinate(longitude: centroidX / (6 * area), latitude: centroidY / (6 * area))
+        return MapCoordinate(
+            longitude: normalizedLongitude(centroidX / (6 * area)),
+            latitude: centroidY / (6 * area)
+        )
     }
 
     /// Even-odd ray-casting point-in-polygon test.
