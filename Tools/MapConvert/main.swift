@@ -33,8 +33,8 @@ func polygonRings(_ any: Any) -> [[MapCoordinate]] {
     (any as? [Any])?.map(ring) ?? []
 }
 
-// Ring areas come from the shared geometry (antimeridian-aware), so a country
-// whose largest ring crosses the dateline is still ranked by its true size.
+/// Ring areas come from the shared geometry (antimeridian-aware), so a country
+/// whose largest ring crosses the dateline is still ranked by its true size.
 func ringArea(_ ring: [MapCoordinate]) -> Double {
     GlobeGeometry.ringArea(ring)
 }

@@ -8,6 +8,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 > This project follows [Semantic Versioning](https://semver.org): **MAJOR** for
 > incompatible changes, **MINOR** for new features, **PATCH** for bug fixes.
 
+## [1.8.16] - 2026-07-02
+
+### Fixed
+- **Map geometry is now antimeridian-safe.** A country ring crossing the ±180°
+  dateline would have had its centroid dragged toward 0° and its area
+  undercounted. Not visible with the bundled dataset (its dateline countries
+  are pre-split), but a future dataset upgrade would have surfaced it silently;
+  the math is fixed and pinned by tests.
+
+### Changed
+- Internal hardening and housekeeping from the codebase review's remaining
+  items: the stream reassembler (reserved for a future Follow Stream feature)
+  now caps its buffer; the helper's BPF request codes and interface-name
+  bridging moved into the tested library; the History tab's per-app grouping
+  moved out of the view into the store layer; typing in the Connections search
+  field filters the list once per keystroke instead of twice.
+
 ## [1.8.15] - 2026-07-02
 
 ### Fixed

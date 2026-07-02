@@ -59,8 +59,12 @@ public enum GlobeGeometry {
         guard let reference = ring.first?.longitude else { return [] }
         return ring.map { coordinate in
             var longitude = coordinate.longitude
-            while longitude - reference > 180 { longitude -= 360 }
-            while longitude - reference < -180 { longitude += 360 }
+            while longitude - reference > 180 {
+                longitude -= 360
+            }
+            while longitude - reference < -180 {
+                longitude += 360
+            }
             return longitude
         }
     }
@@ -68,8 +72,12 @@ public enum GlobeGeometry {
     /// Wraps a longitude back into [-180, 180] after unwrapped arithmetic.
     private static func normalizedLongitude(_ longitude: Double) -> Double {
         var value = longitude
-        while value > 180 { value -= 360 }
-        while value < -180 { value += 360 }
+        while value > 180 {
+            value -= 360
+        }
+        while value < -180 {
+            value += 360
+        }
         return value
     }
 

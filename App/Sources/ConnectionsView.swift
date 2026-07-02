@@ -65,7 +65,7 @@ struct ConnectionsView: View {
     }
 
     var body: some View {
-        let searchFiltered = self.searchFiltered
+        let searchFiltered = searchFiltered
         VStack(spacing: 0) {
             if showProxyCaptureHint(searchFiltered) {
                 proxyCaptureHint
@@ -159,29 +159,7 @@ struct ConnectionsView: View {
             .customizationID("role")
 
             TableColumn("Remote", value: \.fiveTuple.destination.address.description) { connection in
-                HStack(spacing: 5) {
-                    if Threat.isThreat(connection.fiveTuple.destination.address) {
-                        Image(systemName: "exclamationmark.triangle.fill")
-                            .font(.caption2)
-                            .foregroundStyle(Theme.danger)
-                            .help("On a public threat-intelligence blocklist (IPsum).")
-                    }
-                    if let flag = GeoIP.flag(for: connection.fiveTuple.destination.address) {
-                        Text(flag)
-                    }
-                    Text(remoteLabel(connection))
-                        .font(Theme.mono(11))
-                        .textSelection(.enabled)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                    if ProxyInfo.routesThroughProxy(connection.fiveTuple.destination) {
-                        Image(systemName: "arrow.triangle.branch")
-                            .font(.caption2)
-                            .foregroundStyle(Theme.advisory)
-                            .help("Routed through a proxy or system tunnel.")
-                    }
-                }
-                .help(remoteLabel(connection))
+                RemoteCell(connection: connection, label: remoteLabel(connection))
             }
             .width(min: 160, ideal: 220)
             .customizationID("remote")
@@ -266,6 +244,39 @@ struct ConnectionsView: View {
             Button { showInspector.toggle() } label: {
                 Label("Inspector", systemImage: "sidebar.right")
             }
+        }
+    }
+
+    /// The Remote column's cell: threat marker, country flag, selectable
+    /// host:port, and a proxy-route hint.
+    private struct RemoteCell: View {
+        let connection: Connection
+        let label: String
+
+        var body: some View {
+            HStack(spacing: 5) {
+                if Threat.isThreat(connection.fiveTuple.destination.address) {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .font(.caption2)
+                        .foregroundStyle(Theme.danger)
+                        .help("On a public threat-intelligence blocklist (IPsum).")
+                }
+                if let flag = GeoIP.flag(for: connection.fiveTuple.destination.address) {
+                    Text(flag)
+                }
+                Text(label)
+                    .font(Theme.mono(11))
+                    .textSelection(.enabled)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                if ProxyInfo.routesThroughProxy(connection.fiveTuple.destination) {
+                    Image(systemName: "arrow.triangle.branch")
+                        .font(.caption2)
+                        .foregroundStyle(Theme.advisory)
+                        .help("Routed through a proxy or system tunnel.")
+                }
+            }
+            .help(label)
         }
     }
 
