@@ -214,25 +214,3 @@ final class PKTAPCaptureEngine: @unchecked Sendable {
         case unexpectedDLT(UInt32)
     }
 }
-
-private extension ifreq {
-    /// Builds an `ifreq` with `ifr_name` set from a Swift string (truncated to
-    /// the 16-byte `IFNAMSIZ` field, NUL-padded).
-    init(name: String) {
-        self.init()
-        withUnsafeMutableBytes(of: &ifr_name) { raw in
-            for (index, byte) in name.utf8.enumerated() where index < raw.count - 1 {
-                raw[index] = byte
-            }
-        }
-    }
-
-    /// Reads `ifr_name` back as a Swift string (e.g. the kernel-assigned clone
-    /// name after `SIOCIFCREATE`).
-    var interfaceName: String {
-        var copy = self
-        return withUnsafeBytes(of: &copy.ifr_name) { raw in
-            String(bytes: raw.prefix { $0 != 0 }, encoding: .utf8) ?? ""
-        }
-    }
-}
