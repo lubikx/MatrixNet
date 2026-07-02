@@ -110,7 +110,9 @@ struct ApplicationPayloadTests {
             tcpPacket(payload: payload), linkType: .rawIP, detailed: false, carvePayload: true
         )
         #expect(dissected.applicationPayload == payload)
-        // Fast path: the field trees are still elided.
-        #expect(dissected.layers.allSatisfy(\.fields.isEmpty))
+        // Fast path: the field trees are still elided. (Bind outside #expect: the
+        // macro's rethrows analysis rejects a keyPath passed straight to allSatisfy.)
+        let fieldTreesElided = dissected.layers.allSatisfy(\.fields.isEmpty)
+        #expect(fieldTreesElided)
     }
 }
