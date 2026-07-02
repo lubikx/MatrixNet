@@ -10,6 +10,7 @@ struct UsageView: View {
     @State private var dimension: Dimension = .app
     @State private var selectedApp: String?
     @State private var mode: ViewMode = .breakdown
+    @State private var weeklyReport: WeeklyReport?
 
     /// Whether the tab shows the ranked totals or the per-app activity timeline.
     enum ViewMode: String, CaseIterable, Identifiable {
@@ -128,6 +129,12 @@ struct UsageView: View {
         .navigationTitle(Text("Usage"))
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
+                Button { weeklyReport = model.weeklyReport() } label: {
+                    Label("Weekly Report", systemImage: "doc.text.magnifyingglass")
+                }
+                .help("A weekly summary: top apps, new destinations, and traffic trend.")
+            }
+            ToolbarItem(placement: .primaryAction) {
                 Menu {
                     Button("Export as CSV") { export(.csv) }
                     Button("Export as JSON") { export(.json) }
@@ -137,6 +144,7 @@ struct UsageView: View {
                 .disabled(rows.isEmpty)
             }
         }
+        .sheet(item: $weeklyReport) { WeeklyReportView(report: $0) }
         .task(id: choice) {
             while !Task.isCancelled {
                 rows = model.usageRows(for: period)

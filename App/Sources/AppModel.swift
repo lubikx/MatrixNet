@@ -415,6 +415,16 @@ public final class AppModel {
         (try? usageStore?.fetch(range: period.range(now: Date(), calendar: .current))) ?? []
     }
 
+    /// Builds the weekly network report from the persisted usage history: this
+    /// week compared against the previous week.
+    func weeklyReport(now: Date = Date()) -> WeeklyReport {
+        let weekStart = now.addingTimeInterval(-7 * 86400)
+        let priorStart = now.addingTimeInterval(-14 * 86400)
+        let current = (try? usageStore?.fetch(range: (start: weekStart, end: now))) ?? []
+        let previous = (try? usageStore?.fetch(range: (start: priorStart, end: weekStart))) ?? []
+        return WeeklyReportBuilder.build(current: current, previous: previous, start: weekStart, end: now)
+    }
+
     /// Publishes a compact metrics snapshot to the shared App Group container and
     /// asks WidgetKit to reload the widget's timeline. Throttled so the widget
     /// stays fresh without thrashing the disk or the reload budget.
