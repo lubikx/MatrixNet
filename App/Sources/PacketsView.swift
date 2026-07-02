@@ -274,8 +274,18 @@ struct PacketsView: View {
                 .disabled(displayedPackets.isEmpty)
         }
         ToolbarItem(placement: .primaryAction) {
-            Button { exportPcap() } label: { Label("Export", systemImage: "square.and.arrow.up") }
-                .disabled(displayedPackets.isEmpty)
+            Menu {
+                Button("Save Last 60 Seconds…") { exportPcap(lastSeconds: 60) }
+                Button("Save Last 5 Minutes…") { exportPcap(lastSeconds: 300) }
+                Divider()
+                Button("Export All…") { exportPcap(lastSeconds: nil) }
+            } label: {
+                Label("Export", systemImage: "square.and.arrow.up")
+            } primaryAction: {
+                exportPcap(lastSeconds: 60)
+            }
+            .help("Save a pcapng — the flight recorder keeps recent packets in memory until you save.")
+            .disabled(capture.packets.isEmpty)
         }
     }
 
@@ -287,16 +297,32 @@ struct PacketsView: View {
         followStream = FollowStreamData.build(selected: selected, allPackets: capture.packets)
     }
 
-    private func exportPcap() {
+    /// Writes a pcapng of the whole live buffer, or — the flight-recorder use —
+    /// just the packets captured in the last `lastSeconds` seconds. The buffer is
+    /// memory-resident and dropped by default; nothing touches disk until here.
+    private func exportPcap(lastSeconds: TimeInterval?) {
+        let all = capture.packets
+        let selected: [PacketRow]
+        if let lastSeconds, let end = all.map(\.timestamp).max() {
+            let keep = Set(RetrospectiveWindow.indices(
+                timestamps: all.map(\.timestamp), endingAt: end, seconds: lastSeconds
+            ))
+            selected = all.enumerated().filter { keep.contains($0.offset) }.map(\.element)
+        } else {
+            selected = all
+        }
+        guard !selected.isEmpty else { return }
+
         let panel = NSSavePanel()
-        panel.nameFieldStringValue = "capture.pcapng"
+        panel.nameFieldStringValue = lastSeconds
+            .map { "capture-last-\(Int($0))s.pcapng" } ?? "capture.pcapng"
         panel.allowedContentTypes = [UTType(filenameExtension: "pcapng") ?? .data]
         guard panel.runModal() == .OK, let url = panel.url else { return }
 
         // Carry each packet's real link type so utun (raw IP) and lo0 (loopback)
         // packets aren't exported as Ethernet — the writer emits one interface per
         // distinct link type and routes each packet to it.
-        let records: [(linkType: UInt32, record: CapturedRecord)] = capture.packets.map { packet in
+        let records: [(linkType: UInt32, record: CapturedRecord)] = selected.map { packet in
             let comment = packet.pid > 0
                 ? "\(packet.processName) (pid \(packet.pid))"
                 : (packet.processName.isEmpty ? nil : packet.processName)
