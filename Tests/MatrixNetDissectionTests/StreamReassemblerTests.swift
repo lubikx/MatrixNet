@@ -65,4 +65,26 @@ struct StreamReassemblerTests {
         #expect(stream.bytes == [1, 2, 3, 4, 5])
         #expect(!stream.hasGaps)
     }
+
+    @Test("buffered bytes are capped so a hostile stream cannot balloon memory")
+    func capsBufferedBytes() {
+        var stream = StreamReassembler(maxBufferedBytes: 10)
+        stream.add(sequenceNumber: 0, payload: Array(repeating: 1, count: 8))
+        // Would exceed the cap: dropped without a trace (no phantom gap).
+        stream.add(sequenceNumber: 100, payload: Array(repeating: 2, count: 8))
+        #expect(stream.bytes.count == 8)
+        #expect(!stream.hasGaps)
+        // Still accepts what fits.
+        stream.add(sequenceNumber: 8, payload: [9, 9])
+        #expect(stream.bytes.count == 10)
+    }
+
+    @Test("replacing a segment with a longer payload respects the cap by its growth")
+    func capCountsReplacementGrowth() {
+        var stream = StreamReassembler(maxBufferedBytes: 10)
+        stream.add(sequenceNumber: 0, payload: [1, 2, 3, 4, 5, 6, 7, 8])
+        // Same sequence, longer payload: grows by 2 -> exactly at the cap.
+        stream.add(sequenceNumber: 0, payload: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
+        #expect(stream.bytes.count == 10)
+    }
 }

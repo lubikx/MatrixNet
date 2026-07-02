@@ -8,8 +8,15 @@ public struct StreamReassembler {
     /// Absolute sequence number -> payload. Keyed by sequence so retransmissions
     /// of the same segment collapse; ordering is resolved at assembly time.
     private var segments: [UInt32: [UInt8]] = [:]
+    /// Hard cap on the bytes parked in `segments`: a hostile stream that keeps
+    /// sending disjoint out-of-order segments must not balloon memory. Segments
+    /// whose growth would exceed the cap are dropped (never partially stored).
+    private let maxBufferedBytes: Int
+    private var bufferedBytes = 0
 
-    public init() {}
+    public init(maxBufferedBytes: Int = 4_194_304) {
+        self.maxBufferedBytes = maxBufferedBytes
+    }
 
     /// Adds a segment. Empty payloads (pure ACKs) are ignored. Segments may
     /// arrive out of order; the earliest sequence number re-anchors the stream.
@@ -19,6 +26,9 @@ public struct StreamReassembler {
         if let existing = segments[sequenceNumber], existing.count >= payload.count {
             // keep existing
         } else {
+            let growth = payload.count - (segments[sequenceNumber]?.count ?? 0)
+            guard bufferedBytes + growth <= maxBufferedBytes else { return }
+            bufferedBytes += growth
             segments[sequenceNumber] = payload
         }
         if let current = base {
