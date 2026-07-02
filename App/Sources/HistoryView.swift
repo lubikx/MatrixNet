@@ -30,11 +30,7 @@ struct HistoryView: View {
     }
 
     private var historyGroups: [AppHistoryGroup] {
-        Dictionary(grouping: searchRangeFiltered, by: \.appName)
-            .map { AppHistoryGroup(appName: $0.key, records: $0.value) }
-            .sorted { lhs, rhs in
-                lhs.totalBytes != rhs.totalBytes ? lhs.totalBytes > rhs.totalBytes : lhs.appName < rhs.appName
-            }
+        HistoryGrouping.byApp(searchRangeFiltered)
     }
 
     private var filtered: [ConnectionHistoryRecord] {
@@ -231,36 +227,6 @@ private enum HistoryRange: String, CaseIterable, Identifiable {
         case .day: Date(timeIntervalSinceNow: -86400)
         case .week: Date(timeIntervalSinceNow: -604_800)
         }
-    }
-}
-
-/// One app's history entries collapsed into a single aggregated row.
-private struct AppHistoryGroup: Identifiable {
-    let appName: String
-    let records: [ConnectionHistoryRecord]
-
-    var id: String {
-        appName
-    }
-
-    var bytesIn: Int {
-        records.reduce(0) { $0 + $1.bytesIn }
-    }
-
-    var bytesOut: Int {
-        records.reduce(0) { $0 + $1.bytesOut }
-    }
-
-    var totalBytes: Int {
-        bytesIn + bytesOut
-    }
-
-    var hostCount: Int {
-        Set(records.map(\.remoteHost)).count
-    }
-
-    var lastSeen: Date {
-        records.map(\.lastSeen).max() ?? .distantPast
     }
 }
 
