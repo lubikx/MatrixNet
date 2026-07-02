@@ -19,18 +19,16 @@ struct ConnectionsView: View {
     @AppStorage(Preferences.Key.showDomains.rawValue, store: SharedMetricsStore.sharedDefaults)
     private var showDomains = true
 
+    /// Computed once per body pass (see `body`'s local `let`): while the user is
+    /// typing a search, every access re-runs `matches` over all connections, and
+    /// the hint + whichever table is shown would otherwise each take one.
     private var searchFiltered: [Connection] {
         search.isEmpty ? model.connections : model.connections.filter { matches($0, search) }
     }
 
-    /// Per-app rows for the aggregated view (busiest app first).
-    private var groups: [AppConnectionGroup] {
-        ConnectionGrouping.byApp(searchFiltered)
-    }
-
     /// Flows for the flat table: all of them, or — when drilled into an app from
     /// the grouped view — just that app's.
-    private var filtered: [Connection] {
+    private func sortedRows(_ searchFiltered: [Connection]) -> [Connection] {
         let base = drilledAppName.map { name in
             searchFiltered.filter { $0.app.displayName == name }
         } ?? searchFiltered
@@ -45,7 +43,7 @@ struct ConnectionsView: View {
     /// Shown when capture is off but proxied flows are present: their byte volume
     /// can't be measured without packet capture (the kernel reports 0 bytes for
     /// tunneled sockets), so say so instead of silently showing 0.
-    private var showProxyCaptureHint: Bool {
+    private func showProxyCaptureHint(_ searchFiltered: [Connection]) -> Bool {
         !capture.isCapturing && searchFiltered.contains { ProxyInfo.routesThroughProxy($0.fiveTuple.destination) }
     }
 
@@ -67,8 +65,9 @@ struct ConnectionsView: View {
     }
 
     var body: some View {
+        let searchFiltered = self.searchFiltered
         VStack(spacing: 0) {
-            if showProxyCaptureHint {
+            if showProxyCaptureHint(searchFiltered) {
                 proxyCaptureHint
             }
             Group {
@@ -77,9 +76,9 @@ struct ConnectionsView: View {
                 } else if model.connections.isEmpty {
                     EmptyStateView()
                 } else if showingGroups {
-                    appGroupTable
+                    appGroupTable(ConnectionGrouping.byApp(searchFiltered))
                 } else {
-                    table
+                    table(sortedRows(searchFiltered))
                 }
             }
         }
@@ -97,7 +96,7 @@ struct ConnectionsView: View {
 
     /// The default aggregated view: one row per app (busiest first). Selecting a
     /// row drills into that app's individual flows.
-    private var appGroupTable: some View {
+    private func appGroupTable(_ groups: [AppConnectionGroup]) -> some View {
         Table(groups, selection: $groupSelection) {
             TableColumn("Application") { group in
                 AppCell(app: group.app)
@@ -137,8 +136,8 @@ struct ConnectionsView: View {
         }
     }
 
-    private var table: some View {
-        Table(filtered, selection: $selection, sortOrder: $sortOrder, columnCustomization: $columns) {
+    private func table(_ rows: [Connection]) -> some View {
+        Table(rows, selection: $selection, sortOrder: $sortOrder, columnCustomization: $columns) {
             TableColumn("Application", value: \.app.displayName) { connection in
                 AppCell(app: connection.app)
             }
