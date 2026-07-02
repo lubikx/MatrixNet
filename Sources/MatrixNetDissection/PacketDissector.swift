@@ -18,7 +18,15 @@ public struct PacketDissector: Sendable {
     /// computed identically in both modes; only the inspector display data is
     /// elided. This is the fast path for live capture, where the field tree is
     /// only needed once a user selects a packet.
-    public func dissect(_ bytes: [UInt8], linkType: LinkLayerType, detailed: Bool = true) -> DissectedPacket {
+    /// - Parameter carvePayload: carve the TCP application payload even when
+    ///   `detailed` is false. Follow Stream sets this so it can reassemble a
+    ///   flow without paying for the (expensive, string-heavy) field trees.
+    public func dissect(
+        _ bytes: [UInt8],
+        linkType: LinkLayerType,
+        detailed: Bool = true,
+        carvePayload: Bool = false
+    ) -> DissectedPacket {
         var layers = [DissectionNode]()
 
         guard let (etherType, networkOffset) = parseLinkLayer(
@@ -67,11 +75,12 @@ public struct PacketDissector: Sendable {
             tlsClientFingerprint = application.fingerprint
         }
 
-        // Carve the transport payload for Follow Stream, but only on the detailed
-        // path (the live stream never needs it and would pay for the copy). TCP
-        // only — reassembly is sequence-based; a UDP "stream" has no ordering.
+        // Carve the transport payload for Follow Stream, on the detailed path or
+        // when explicitly requested (the live stream needs neither and would pay
+        // for the copy). TCP only — reassembly is sequence-based; a UDP "stream"
+        // has no ordering.
         var applicationPayload: [UInt8]?
-        if detailed, proto == .tcp {
+        if detailed || carvePayload, proto == .tcp {
             let start = transport.payloadOffset
             let end = min(transport.payloadEnd, bytes.count)
             if start < end { applicationPayload = Array(bytes[start ..< end]) }

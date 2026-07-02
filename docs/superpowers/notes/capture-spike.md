@@ -59,4 +59,4 @@ NStatSourceSetRemovedBlock(source, ()->Void)                   // 连接关闭
 **完整可用序列**（已验证抓到 407KB/4s，首包 `pid=2723 comm="Spark Mail Helper"`）：
 `SIOCIFCREATE pktap → open /dev/bpfN(O_RDONLY) → BIOCSBLEN(512K) → BIOCSWANTPKTAP=1 → BIOCSETIF pktap0 → (BIOCSDLT 258 忽略 EINVAL) → BIOCGDLT 应∈{149,258} → BIOCIMMEDIATE → read 循环`。
 
-**pktap_header 偏移**（`pth_length` 定位 payload，跨版本稳健）：`pth_length@0`、`pth_dlt@8`（内层 DLT：1=EN10MB,0=NULL/lo0,12=RAW/utun*）、`pth_flags@36`（0x1 出/0x2 入）、`pth_pid@52`、`pth_comm@56[17]`。一个**无过滤**的新 pktap 即覆盖 en0+utun*+lo0 全部接口（review M7 的"双抓多余"得证）。
+**pktap_header 偏移**（`pth_length` 定位 payload，跨版本稳健）：`pth_length@0`、`pth_dlt@8`（内层 DLT：1=EN10MB,0=NULL/lo0,12=RAW/utun*）、`pth_ifname@12[24]`、`pth_flags@36`（**内核真值 0x2=出/0x1=入**：Apple 头注释与常量名互换了 —— pktap.c 置 `outgoing ? PTH_FLAG_DIR_OUT(0x2) : PTH_FLAG_DIR_IN(0x1)`,libpcap 亦按此映射;旧注释"0x1 出"抄了错误的头注释,1.9.0 已纠正）、`pth_pid@52`、`pth_comm@56[17]`。一个**无过滤**的新 pktap 即覆盖 en0+utun*+lo0 全部接口（review M7 的"双抓多余"得证）。

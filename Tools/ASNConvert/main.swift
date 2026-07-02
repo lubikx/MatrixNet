@@ -39,7 +39,7 @@ for rawLine in content.split(separator: "\n") {
 }
 
 let database = ASNDatabase(records: records)
-guard database.hasIPv6, !database.isEmpty else {
+guard database.hasIPv4, database.hasIPv6 else {
     FileHandle.standardError.write(Data("error: parsed table is missing a family (rows skipped: \(skipped))\n".utf8))
     exit(1)
 }

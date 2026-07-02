@@ -102,4 +102,15 @@ struct ApplicationPayloadTests {
         let dissected = PacketDissector().dissect(tcpPacket(payload: []), linkType: .rawIP, detailed: true)
         #expect(dissected.applicationPayload == nil)
     }
+
+    @Test("carves the payload without the field tree when carvePayload is set")
+    func carveWithoutDetail() {
+        let payload = Array("HELLO".utf8)
+        let dissected = PacketDissector().dissect(
+            tcpPacket(payload: payload), linkType: .rawIP, detailed: false, carvePayload: true
+        )
+        #expect(dissected.applicationPayload == payload)
+        // Fast path: the field trees are still elided.
+        #expect(dissected.layers.allSatisfy { $0.fields.isEmpty })
+    }
 }

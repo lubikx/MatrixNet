@@ -50,10 +50,13 @@ struct PKTAPParserTests {
         #expect(try #require(PKTAPParser.parse(frame(ifname: ""))).interfaceName.isEmpty)
     }
 
-    @Test("maps direction flags (0x1 outgoing, 0x2 incoming)")
+    @Test("maps direction flags (kernel truth: 0x2 outgoing, 0x1 incoming)")
     func direction() throws {
-        #expect(try #require(PKTAPParser.parse(frame(flags: 0x1))).direction == .outbound)
-        #expect(try #require(PKTAPParser.parse(frame(flags: 0x2))).direction == .inbound)
+        // Apple's header comments are swapped; the kernel (pktap.c) sets
+        // PTH_FLAG_DIR_OUT (0x2) for outgoing and PTH_FLAG_DIR_IN (0x1) for
+        // incoming, and Apple's libpcap maps them that way. Match the kernel.
+        #expect(try #require(PKTAPParser.parse(frame(flags: 0x2))).direction == .outbound)
+        #expect(try #require(PKTAPParser.parse(frame(flags: 0x1))).direction == .inbound)
         #expect(try #require(PKTAPParser.parse(frame(flags: 0x0))).direction == .unknown)
     }
 

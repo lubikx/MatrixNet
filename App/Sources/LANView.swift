@@ -1,3 +1,4 @@
+import AppKit
 import MatrixNetModel
 import SwiftUI
 
@@ -14,6 +15,8 @@ struct LANView: View {
         Group {
             if !enabled {
                 enablePrompt
+            } else if browser.failed {
+                failedState
             } else if browser.devices.isEmpty {
                 searchingState
             } else {
@@ -32,8 +35,10 @@ struct LANView: View {
         ContentUnavailableView {
             Label("Discover Local Devices", systemImage: "wifi.router")
         } description: {
-            Text("See the printers, speakers, smart-home hubs, and file shares on your network. "
-                + "This uses Bonjour and asks for macOS local-network permission — it stays off until you enable it.")
+            Text("""
+            See the printers, speakers, smart-home hubs, and file shares on your network. \
+            This uses Bonjour and asks for macOS local-network permission — it stays off until you enable it.
+            """)
         } actions: {
             Button("Enable Discovery") { enabled = true }
                 .buttonStyle(.borderedProminent).tint(Theme.accent)
@@ -48,6 +53,28 @@ struct LANView: View {
             Text("Browsing the local network for Bonjour services…")
         } actions: {
             Button("Turn Off Discovery") { enabled = false }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var failedState: some View {
+        ContentUnavailableView {
+            Label("Local Network Access Needed", systemImage: "wifi.exclamationmark")
+        } description: {
+            Text("""
+            MatrixNet couldn't browse the local network. Grant Local Network access in \
+            System Settings › Privacy & Security, then try again.
+            """)
+        } actions: {
+            Button("Open Privacy Settings") {
+                if let url =
+                    URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_LocalNetwork") {
+                    NSWorkspace.shared.open(url)
+                }
+            }
+            Button("Retry") { browser.stop()
+                browser.start()
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }

@@ -267,7 +267,7 @@ struct PacketsView: View {
         ToolbarItem(placement: .primaryAction) {
             Button { openFollowStream() } label: { Label("Follow Stream", systemImage: "text.alignleft") }
                 .help("Reassemble the selected packet's TCP conversation")
-                .disabled(selectedPacket == nil)
+                .disabled(selectedPacket.map { !$0.protocolPath.contains("TCP") } ?? true)
         }
         ToolbarItem(placement: .primaryAction) {
             Button { capture.clear() } label: { Label("Clear", systemImage: "trash") }
@@ -285,7 +285,10 @@ struct PacketsView: View {
                 exportPcap(lastSeconds: 60)
             }
             .help("Save a pcapng — the flight recorder keeps recent packets in memory until you save.")
-            .disabled(capture.packets.isEmpty)
+            // Read the throttled snapshot, not capture.packets: the toolbar is
+            // built during body evaluation, and observing the live buffer would
+            // re-render the whole view on every XPC batch (many times a second).
+            .disabled(displayedPackets.isEmpty)
         }
     }
 
@@ -321,28 +324,11 @@ struct PacketsView: View {
 
         // Carry each packet's real link type so utun (raw IP) and lo0 (loopback)
         // packets aren't exported as Ethernet — the writer emits one interface per
-        // distinct link type and routes each packet to it.
-        let records: [(linkType: UInt32, record: CapturedRecord)] = selected.map { packet in
-            let comment = packet.pid > 0
-                ? "\(packet.processName) (pid \(packet.pid))"
-                : (packet.processName.isEmpty ? nil : packet.processName)
-            let record = CapturedRecord(
-                timestampMicros: UInt64(packet.timestamp.timeIntervalSince1970 * 1_000_000),
-                originalLength: packet.bytes.count,
-                data: packet.bytes,
-                comment: comment
-            )
-            return (Self.pcapLinkType(packet.linkType), record)
-        }
-        try? Data(PcapNGWriter.pcapng(records: records)).write(to: url)
-    }
-
-    /// Maps a captured packet's link layer to its pcap DLT.
-    private static func pcapLinkType(_ linkType: LinkLayerType) -> UInt32 {
-        switch linkType {
-        case .ethernet: PcapLinkType.ethernet
-        case .rawIP: PcapLinkType.raw
-        case .nullLoopback: PcapLinkType.nullLoopback
+        // distinct link type and routes each packet to it. Serialize and write off
+        // the main thread; a large buffer is multi-MB.
+        let records = PacketCaptureModel.pcapngRecords(for: selected)
+        Task.detached(priority: .utility) {
+            try? Data(PcapNGWriter.pcapng(records: records)).write(to: url)
         }
     }
 }

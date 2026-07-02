@@ -116,6 +116,9 @@ public final class AppModel {
     /// operator or port), for the Connection Inspector to surface.
     var behaviorAnomaliesByApp: [String: [BehaviorAnomaly]] = [:]
     var lastBehaviorSave = Date.distantPast
+    /// Whether a profile actually changed since the last save, so an idle app
+    /// doesn't re-encode and re-write the whole map every minute for nothing.
+    var behaviorProfilesDirty = false
     private let fingerprintStore: FingerprintStore?
     /// Per-app TLS client fingerprints, loaded from the store and refreshed on
     /// each flush. Read by the connection inspector. Populated only while packet
@@ -386,15 +389,17 @@ public final class AppModel {
                 // next tick retries it (otherwise it would be silently promoted
                 // to "known" and never alert). When alerts are off (or no
                 // notifier), record unconditionally so the baseline still grows.
+                let region = Locale.current.localizedString(forRegionCode: country) ?? country
+                // A newCountry watchpoint fires independently of the built-in
+                // new-destination notification toggle — the two are separate opt-ins.
+                watchpoints?.handle(app: app, trigger: .newCountry, detail: region, now: now)
                 guard alertsEnabled, let notifier = newDestinationNotifier else {
                     recordDestination(app: app, country: country, now: now)
                     continue
                 }
-                let region = Locale.current.localizedString(forRegionCode: country) ?? country
                 if notifier.notify(app: app, country: region, host: connection.remoteHostname, now: now) {
                     recordDestination(app: app, country: country, now: now)
                 }
-                watchpoints?.handle(app: app, trigger: .newCountry, detail: region, now: now)
             }
         }
     }

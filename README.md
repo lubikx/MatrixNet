@@ -114,10 +114,43 @@ fighting it.
   (by hour or day) from persisted usage, so background/overnight activity stands out.
 - A Wireshark-style three-pane view: packet list, protocol detail tree, and
   synchronized hex.
-- Follow Stream reassembly and a display-filter language to slice the capture.
+- **Follow Stream** — reassemble a captured TCP flow's cleartext conversation
+  (both directions, colour-coded, ASCII or hex), the way Wireshark does.
+- **Flight recorder** — the live packet buffer is memory-resident and dropped by
+  default; save just the last 60 seconds (or 5 minutes) to a pcapng after
+  something catches your eye.
 - Filter packets down to a single app or a single connection.
 - Export selected packets or whole sessions to **pcapng** — including per-packet
   process metadata — to hand off to Wireshark.
+
+### 🛰️ Attribution & Identity
+- **Network operator (ASN)** — every remote is labelled with the organisation
+  that runs it (Cloudflare, AWS, GitHub…), not just its country, from a
+  self-updating, signature-verified DB-IP dataset. Shown in Connections and the
+  inspector, and searchable.
+- **Threat categories** — a malicious-blocklist hit and a **Tor exit node** are
+  distinguished and labelled separately; Tor membership is advisory context, not
+  a threat.
+- **Process code signature** — each connection's process is classified as Apple
+  platform, Mac App Store, Developer ID, ad-hoc, or **unsigned**, with unsigned
+  and ad-hoc binaries flagged.
+- **DNS-leak detection** — while a VPN/proxy tunnel is active, warns when an app
+  sends cleartext DNS out a physical interface, bypassing the tunnel.
+- **Per-app behavioural baseline** — each app learns the network operators and
+  ports it normally uses; a connection to a never-seen operator or port is
+  surfaced in the inspector.
+
+### 🔔 Watchpoints
+- User rules that react to passive signals — a threat or Tor connection, a new
+  country, an unsigned process, a DNS leak, or an upload over a threshold — by
+  notifying you, saving a flight recording, or running a **Shortcut**. Advisory
+  only; MatrixNet never blocks.
+
+### 📡 Local Network
+- **Opt-in Bonjour discovery** of devices sharing your LAN — printers, media
+  receivers (AirPlay/Chromecast), smart-home hubs (HomeKit/Matter), and file
+  shares. Off by default; enabling it asks for macOS local-network permission, so
+  MatrixNet stays passive until you ask.
 
 ### 🖥️ Desktop Widget
 - A WidgetKit widget (small / medium / large) shows active-connection count,

@@ -65,40 +65,63 @@ public enum WeeklyReportBuilder {
 
 /// Renders a `WeeklyReport` as a Markdown document for display and export.
 public enum WeeklyReportMarkdown {
-    public static func render(_ report: WeeklyReport, byteFormat: (UInt64) -> String = defaultBytes) -> String {
+    /// The localizable section labels, injected by the app (the pure model has
+    /// no access to the app's string catalog). Defaults are English.
+    public struct Labels: Sendable {
+        public var title = "Network Report"
+        public var summary = "Summary"
+        public var totalTraffic = "Total traffic"
+        public var vsLastWeek = "vs last week"
+        public var downloaded = "Downloaded"
+        public var uploaded = "Uploaded"
+        public var newApps = "New apps online this week"
+        public var newCountries = "New countries reached"
+        public var topApps = "Top apps"
+        public var topCountries = "Top countries"
+        public var topDomains = "Top domains"
+
+        public init() {}
+    }
+
+    public static func render(
+        _ report: WeeklyReport,
+        labels: Labels = Labels(),
+        byteFormat: (UInt64) -> String = defaultBytes,
+        countryFormat: (String) -> String = { $0 }
+    ) -> String {
         var lines: [String] = []
-        lines.append("# Network Report")
+        lines.append("# \(labels.title)")
         lines.append("")
         lines.append("**\(isoDate(report.start)) – \(isoDate(report.end))**")
         lines.append("")
 
         let delta = deltaDescription(current: report.totalBytes, previous: report.previousTotalBytes)
-        lines.append("## Summary")
-        lines.append("- Total traffic: \(byteFormat(report.totalBytes)) (\(delta) vs last week)")
-        lines.append("- Downloaded: \(byteFormat(report.totalBytesIn))")
-        lines.append("- Uploaded: \(byteFormat(report.totalBytesOut))")
+        lines.append("## \(labels.summary)")
+        lines.append("- \(labels.totalTraffic): \(byteFormat(report.totalBytes)) (\(delta) \(labels.vsLastWeek))")
+        lines.append("- \(labels.downloaded): \(byteFormat(report.totalBytesIn))")
+        lines.append("- \(labels.uploaded): \(byteFormat(report.totalBytesOut))")
         lines.append("")
 
         if !report.newApps.isEmpty {
-            lines.append("## New apps online this week")
+            lines.append("## \(labels.newApps)")
             for app in report.newApps {
                 lines.append("- \(app)")
             }
             lines.append("")
         }
         if !report.newCountries.isEmpty {
-            lines.append("## New countries reached")
-            lines.append("- " + report.newCountries.joined(separator: ", "))
+            lines.append("## \(labels.newCountries)")
+            lines.append("- " + report.newCountries.map(countryFormat).joined(separator: ", "))
             lines.append("")
         }
 
-        appendTable(&lines, title: "Top apps", rows: report.topApps.map {
+        appendTable(&lines, title: labels.topApps, rows: report.topApps.map {
             ($0.app, byteFormat($0.totals.bytesIn + $0.totals.bytesOut))
         })
-        appendTable(&lines, title: "Top countries", rows: report.topCountries.map {
-            ($0.country, byteFormat($0.totals.bytesIn + $0.totals.bytesOut))
+        appendTable(&lines, title: labels.topCountries, rows: report.topCountries.map {
+            (countryFormat($0.country), byteFormat($0.totals.bytesIn + $0.totals.bytesOut))
         })
-        appendTable(&lines, title: "Top domains", rows: report.topDomains.map {
+        appendTable(&lines, title: labels.topDomains, rows: report.topDomains.map {
             ($0.host, byteFormat($0.totals.bytesIn + $0.totals.bytesOut))
         })
         return lines.joined(separator: "\n")

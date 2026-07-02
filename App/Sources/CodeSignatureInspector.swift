@@ -3,49 +3,49 @@ import MatrixNetModel
 import Security
 
 /// Reads a binary's code signature via the Security framework and classifies its
-/// trust. Results are cached by executable path (a binary at a path is stable
-/// within a session) behind a lock, so the synchronous UI callers never re-run
-/// the (relatively costly) static-code evaluation for the same process.
+/// trust. Evaluation is **expensive** — `SecStaticCodeCheckValidity` re-hashes
+/// the whole binary, which measured over a second for a large app — so it never
+/// runs on the calling (main) thread: `status(for:)` returns the cached value or
+/// `nil` and kicks off a background evaluation whose result lands in the cache
+/// for the next tick/render. This mirrors `AppIconResolver`.
 ///
 /// Purely advisory: MatrixNet reports what it finds, never blocks. The
 /// classification decision itself lives in the pure `CodeSignatureClassifier`;
 /// this type only gathers the raw facts.
+@MainActor
 enum CodeSignatureInspector {
-    private final class Cache: @unchecked Sendable {
-        private let lock = NSLock()
-        private var byPath: [String: CodeSignatureStatus] = [:]
-
-        func value(for path: String, compute: (String) -> CodeSignatureStatus) -> CodeSignatureStatus {
-            lock.lock()
-            if let cached = byPath[path] {
-                lock.unlock()
-                return cached
-            }
-            lock.unlock()
-            let result = compute(path)
-            lock.lock()
-            byPath[path] = result
-            lock.unlock()
-            return result
-        }
-    }
-
-    private static let cache = Cache()
+    private static var cache: [String: CodeSignatureStatus] = [:]
+    private static var inFlight: Set<String> = []
 
     /// The signature status for an app, or `nil` when its executable path is
-    /// unknown (e.g. another user's process we can't read).
+    /// unknown or not yet evaluated. Never blocks: a cache miss schedules a
+    /// background evaluation and returns `nil` until it completes.
     static func status(for app: AppIdentity) -> CodeSignatureStatus? {
         guard let path = app.executablePath, !path.isEmpty else { return nil }
-        return cache.value(for: path, compute: evaluate)
+        if let cached = cache[path] { return cached }
+        guard !inFlight.contains(path) else { return nil }
+        inFlight.insert(path)
+        Task.detached(priority: .utility) {
+            let result = evaluate(path)
+            await MainActor.run {
+                inFlight.remove(path)
+                // Only cache a definitive answer. A `nil` result (the binary
+                // could not be read — e.g. deleted after exec) is left uncached
+                // so it is retried rather than frozen as a misleading "Signed".
+                if let result { cache[path] = result }
+            }
+        }
+        return nil
     }
 
-    /// Gathers raw signing facts for one binary and classifies them.
-    private static func evaluate(_ path: String) -> CodeSignatureStatus {
+    /// Gathers raw signing facts for one binary and classifies them. Runs off the
+    /// main thread. Returns `nil` when the binary cannot be read at all.
+    nonisolated private static func evaluate(_ path: String) -> CodeSignatureStatus? {
         var staticCode: SecStaticCode?
         let url = URL(fileURLWithPath: path) as CFURL
         guard SecStaticCodeCreateWithPath(url, [], &staticCode) == errSecSuccess,
               let code = staticCode else {
-            return .unknown
+            return nil
         }
 
         // Validity check reveals unsigned binaries (errSecCSUnsigned).
@@ -56,7 +56,7 @@ enum CodeSignatureInspector {
         guard SecCodeCopySigningInformation(code, SecCSFlags(rawValue: kSecCSSigningInformation), &info) ==
             errSecSuccess,
             let dictionary = info as? [String: Any] else {
-            return .unknown
+            return nil
         }
 
         let flags = (dictionary[kSecCodeInfoFlags as String] as? UInt32) ?? 0
@@ -65,28 +65,35 @@ enum CodeSignatureInspector {
         let isAdHoc = flags & adhocFlag != 0
         let teamID = dictionary[kSecCodeInfoTeamIdentifier as String] as? String
 
+        // Short-circuit the anchor checks in precedence order so a platform
+        // binary (the common case) pays one requirement check, not three.
+        if isAdHoc { return .adHoc }
+        if satisfies(code, "anchor apple") { return .platform }
+        if satisfies(
+            code,
+            "anchor apple generic and "
+                + "certificate leaf[field.1.2.840.113635.100.6.1.9] exists"
+        ) { return .appStore }
+        if satisfies(
+            code,
+            "anchor apple generic and "
+                + "certificate 1[field.1.2.840.113635.100.6.2.6] exists and "
+                + "certificate leaf[field.1.2.840.113635.100.6.1.13] exists"
+        ) { return .developerID }
+
         let facts = CodeSignatureFacts(
-            isSigned: validity == errSecSuccess || teamID != nil || isAdHoc,
-            isAdHoc: isAdHoc,
-            isPlatform: satisfies(code, "anchor apple"),
-            isAppStore: satisfies(
-                code,
-                "anchor apple generic and "
-                    + "certificate leaf[field.1.2.840.113635.100.6.1.9] exists"
-            ),
-            isDeveloperID: satisfies(
-                code,
-                "anchor apple generic and "
-                    + "certificate 1[field.1.2.840.113635.100.6.2.6] exists and "
-                    + "certificate leaf[field.1.2.840.113635.100.6.1.13] exists"
-            ),
+            isSigned: validity == errSecSuccess || teamID != nil,
+            isAdHoc: false,
+            isPlatform: false,
+            isAppStore: false,
+            isDeveloperID: false,
             teamID: teamID
         )
         return CodeSignatureClassifier.classify(facts)
     }
 
     /// Whether the code satisfies a designated-requirement string.
-    private static func satisfies(_ code: SecStaticCode, _ requirementText: String) -> Bool {
+    nonisolated private static func satisfies(_ code: SecStaticCode, _ requirementText: String) -> Bool {
         var requirement: SecRequirement?
         guard SecRequirementCreateWithString(requirementText as CFString, [], &requirement) == errSecSuccess,
               let requirement else { return false }
@@ -103,7 +110,7 @@ extension CodeSignatureStatus {
         case .platform: String(localized: "Apple system")
         case .appStore: String(localized: "Mac App Store")
         case .developerID: String(localized: "Developer ID")
-        case .unknown: String(localized: "Signed")
+        case .unknown: String(localized: "Signed (unrecognized)")
         }
     }
 }

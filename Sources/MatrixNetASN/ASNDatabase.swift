@@ -75,6 +75,13 @@ public struct ASNDatabase: Sendable {
         !v6Ranges.isEmpty
     }
 
+    /// Whether the database carries an IPv4 section — required alongside
+    /// `hasIPv6` so a file gutted the *other* way (IPv6-only) can't replace a
+    /// complete one either.
+    public var hasIPv4: Bool {
+        !v4Ranges.isEmpty
+    }
+
     /// Builds from raw records, splitting them by family, deduplicating the
     /// organisation names, and sorting each table for binary search. Records
     /// mixing address families are dropped.
@@ -140,8 +147,11 @@ public struct ASNDatabase: Sendable {
         }
 
         guard let orgCount = readUInt32().map(Int.init) else { return nil }
+        // Cap every reservation by what the remaining bytes could possibly
+        // hold: a corrupt/hostile count field (e.g. 0xFFFFFFFF) must fail the
+        // parse cheaply, not attempt a multi-gigabyte allocation first.
         var organizations = [String]()
-        organizations.reserveCapacity(orgCount)
+        organizations.reserveCapacity(min(orgCount, (bytes.count - cursor) / 2))
         for _ in 0 ..< orgCount {
             guard let length = readUInt16().map(Int.init), bytes.count >= cursor + length,
                   let name = String(bytes: bytes[cursor ..< cursor + length], encoding: .utf8)
@@ -152,7 +162,7 @@ public struct ASNDatabase: Sendable {
 
         guard let v4Count = readUInt32().map(Int.init) else { return nil }
         var v4Ranges = [V4Range]()
-        v4Ranges.reserveCapacity(v4Count)
+        v4Ranges.reserveCapacity(min(v4Count, (bytes.count - cursor) / 16))
         for _ in 0 ..< v4Count {
             guard let start = readUInt32(), let end = readUInt32(),
                   let number = readUInt32(), let orgIndex = readUInt32().map(Int.init),
@@ -162,7 +172,7 @@ public struct ASNDatabase: Sendable {
 
         guard let v6Count = readUInt32().map(Int.init) else { return nil }
         var v6Ranges = [V6Range]()
-        v6Ranges.reserveCapacity(v6Count)
+        v6Ranges.reserveCapacity(min(v6Count, (bytes.count - cursor) / 40))
         for _ in 0 ..< v6Count {
             guard let startHigh = readUInt64(), let startLow = readUInt64(),
                   let endHigh = readUInt64(), let endLow = readUInt64(),

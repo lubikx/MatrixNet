@@ -62,6 +62,7 @@ struct ASNDatabaseTests {
         #expect(parsed.lookup(address("8.8.8.8")) == ASNInfo(number: 15169, organization: "Google LLC"))
         #expect(parsed.lookup(address("2606:4700::1")) == ASNInfo(number: 13335, organization: "Cloudflare, Inc."))
         #expect(parsed.hasIPv6)
+        #expect(parsed.hasIPv4)
         #expect(!parsed.isEmpty)
     }
 
@@ -98,6 +99,17 @@ struct ASNDatabaseTests {
             #expect(ASNDatabase(data: good.prefix(keep)) == nil, "prefix(\(keep)) should be rejected")
         }
         #expect(ASNDatabase(data: Data()) == nil)
+    }
+
+    @Test("rejects a corrupt count field without a giant allocation")
+    func rejectsHugeCount() {
+        // orgCount = 0xFFFFFFFF with no data behind it. The parser must fail the
+        // guard cheaply, not try to reserve ~68 GB of capacity first.
+        #expect(ASNDatabase(data: Data([0xFF, 0xFF, 0xFF, 0xFF])) == nil)
+        // A valid org table but a bogus v4 count.
+        var data = Data([0, 0, 0, 0]) // 0 orgs
+        data.append(contentsOf: [0xFF, 0xFF, 0xFF, 0xFF]) // v4Count = 4.29e9
+        #expect(ASNDatabase(data: data) == nil)
     }
 
     @Test("rejects records whose organisation index is out of bounds")
@@ -204,6 +216,8 @@ struct ASNUpdatePolicyTests {
 
         let v4Only = ASNDatabase(records: [record("1.0.0.0", "1.0.0.255")])
         #expect(!ASNUpdatePolicy.isValidDatabase(v4Only.serialized()))
+        let v6Only = ASNDatabase(records: [record("2606:4700::", "2606:4700::ffff")])
+        #expect(!ASNUpdatePolicy.isValidDatabase(v6Only.serialized()))
         #expect(!ASNUpdatePolicy.isValidDatabase(Data([0, 0, 0, 9])))
         #expect(!ASNUpdatePolicy.isValidDatabase(ASNDatabase(records: []).serialized()))
     }

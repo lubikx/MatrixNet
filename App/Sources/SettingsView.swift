@@ -112,19 +112,23 @@ private struct GeneralSettings: View {
             Section {
                 Toggle("Discover local network devices", isOn: $lanDiscovery)
             } footer: {
-                Text("Browse Bonjour for printers, speakers, and other devices on your network. "
-                    + "Off by default — enabling it asks for macOS local-network permission.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                Text("""
+                Browse Bonjour for printers, speakers, and other devices on your network. \
+                Off by default — enabling it asks for macOS local-network permission.
+                """)
+                .font(.caption)
+                .foregroundStyle(.secondary)
             }
 
             Section {
                 Toggle("Notify about DNS leaks", isOn: $dnsLeakAlerts)
             } footer: {
-                Text("While a VPN/proxy tunnel is active, warn when an app sends cleartext DNS "
-                    + "outside it (visible to your network and ISP). Requires packet capture.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                Text("""
+                While a VPN/proxy tunnel is active, warn when an app sends cleartext DNS \
+                outside it (visible to your network and ISP). Requires packet capture.
+                """)
+                .font(.caption)
+                .foregroundStyle(.secondary)
             }
 
             Section {

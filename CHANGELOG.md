@@ -8,6 +8,42 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 > This project follows [Semantic Versioning](https://semver.org): **MAJOR** for
 > incompatible changes, **MINOR** for new features, **PATCH** for bug fixes.
 
+## [1.9.0] - 2026-07-03
+
+### Added
+- **Network operator (ASN) attribution.** Every remote is now labelled with the
+  organisation that runs it — Cloudflare, AWS, GitHub, and so on — not just its
+  country. A new self-updating, signature-verified dataset (DB-IP ASN Lite,
+  CC-BY-4.0) powers a Network column and search in Connections and a Network row
+  in the inspector.
+- **Threat categories, including Tor exit nodes.** The threat list now
+  distinguishes a malicious-blocklist hit from a Tor exit node, labelling each
+  distinctly. Tor membership is advisory context — it never counts as a threat.
+- **DNS-leak detection.** While a VPN/proxy tunnel carries your traffic,
+  MatrixNet warns when an app sends cleartext DNS out a physical interface,
+  bypassing the tunnel (visible to your network and ISP). Evidence-based from
+  per-packet capture, so a fake-IP proxy can't mask it.
+- **Process code-signature audit.** Each connection's process is classified —
+  Apple platform, Mac App Store, Developer ID, ad-hoc, or unsigned — with an
+  unsigned/ad-hoc binary flagged in Connections and the inspector.
+- **Follow Stream.** Reassemble a captured TCP flow's cleartext conversation
+  (both directions, colour-coded, ASCII/hex), the way Wireshark does.
+- **Flight recorder.** The live packet buffer is memory-resident and dropped by
+  default; you can now save just the last 60 seconds (or 5 minutes) to a pcapng.
+- **Watchpoints.** User rules that react to passive signals — a threat/Tor
+  connection, a new country, an unsigned process, a DNS leak, or an upload over
+  a threshold — by notifying you, saving a flight recording, or running a
+  Shortcut. Advisory only; MatrixNet still never blocks.
+- **Per-app behavioural baseline.** Each app learns the network operators and
+  ports it normally uses; a connection to a never-seen operator or port is
+  flagged in the inspector — groundwork for spotting beacon/DGA-like traffic.
+- **Weekly report.** A network health summary — top apps, countries and domains,
+  what's new this week versus last, and the traffic trend — with Markdown export.
+- **Local Network tab.** Opt-in Bonjour discovery of devices on your LAN
+  (printers, media receivers, smart-home hubs, file shares). Off by default;
+  enabling it asks for macOS local-network permission — MatrixNet stays passive
+  until you do.
+
 ## [1.8.16] - 2026-07-02
 
 ### Fixed

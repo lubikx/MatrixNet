@@ -70,10 +70,12 @@ struct StreamReassemblerTests {
     func capsBufferedBytes() {
         var stream = StreamReassembler(maxBufferedBytes: 10)
         stream.add(sequenceNumber: 0, payload: Array(repeating: 1, count: 8))
-        // Would exceed the cap: dropped without a trace (no phantom gap).
+        #expect(!stream.hasGaps)
+        // Would exceed the cap: dropped, and the stream is flagged incomplete so
+        // Follow Stream can warn instead of silently truncating.
         stream.add(sequenceNumber: 100, payload: Array(repeating: 2, count: 8))
         #expect(stream.bytes.count == 8)
-        #expect(!stream.hasGaps)
+        #expect(stream.hasGaps)
         // Still accepts what fits.
         stream.add(sequenceNumber: 8, payload: [9, 9])
         #expect(stream.bytes.count == 10)

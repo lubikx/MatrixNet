@@ -9,7 +9,24 @@ struct WeeklyReportView: View {
     @Environment(\.dismiss) private var dismiss
 
     private var markdown: String {
-        WeeklyReportMarkdown.render(report) { Format.bytes($0) }
+        var labels = WeeklyReportMarkdown.Labels()
+        labels.title = String(localized: "Network Report")
+        labels.summary = String(localized: "Summary")
+        labels.totalTraffic = String(localized: "Total traffic")
+        labels.vsLastWeek = String(localized: "vs last week")
+        labels.downloaded = String(localized: "Downloaded")
+        labels.uploaded = String(localized: "Uploaded")
+        labels.newApps = String(localized: "New apps online this week")
+        labels.newCountries = String(localized: "New countries reached")
+        labels.topApps = String(localized: "Top apps")
+        labels.topCountries = String(localized: "Top countries")
+        labels.topDomains = String(localized: "Top domains")
+        return WeeklyReportMarkdown.render(
+            report,
+            labels: labels,
+            byteFormat: { Format.bytes($0) },
+            countryFormat: { Locale.current.localizedString(forRegionCode: $0) ?? $0 }
+        )
     }
 
     var body: some View {
@@ -32,19 +49,37 @@ struct WeeklyReportView: View {
         .frame(minWidth: 480, minHeight: 460)
     }
 
-    /// Renders the Markdown into an AttributedString, preserving line breaks
-    /// (the report is a bullet list, which the inline-only parser would collapse).
+    /// Renders the Markdown into a styled AttributedString. Parses each line
+    /// *inline-only* (so `#`/`##`/`-` block markers aren't consumed into block
+    /// intents that SwiftUI's `Text` then drops), and applies heading fonts and
+    /// bullet glyphs by prefix so the report reads as a document, not flat text.
     private var attributed: AttributedString {
         var result = AttributedString()
-        for (index, line) in markdown.components(separatedBy: "\n").enumerated() {
+        for (index, rawLine) in markdown.components(separatedBy: "\n").enumerated() {
             if index > 0 { result += AttributedString("\n") }
-            if let parsed = try? AttributedString(markdown: line) {
-                result += parsed
+            if rawLine.hasPrefix("## ") {
+                var heading = inline(String(rawLine.dropFirst(3)))
+                heading.font = .headline
+                result += heading
+            } else if rawLine.hasPrefix("# ") {
+                var heading = inline(String(rawLine.dropFirst(2)))
+                heading.font = .title2.bold()
+                result += heading
+            } else if rawLine.hasPrefix("- ") {
+                result += inline("•  " + rawLine.dropFirst(2))
             } else {
-                result += AttributedString(line)
+                result += inline(rawLine)
             }
         }
         return result
+    }
+
+    /// Inline-only Markdown parse (keeps **bold**, ignores block structure).
+    private func inline(_ text: String) -> AttributedString {
+        (try? AttributedString(
+            markdown: text,
+            options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)
+        )) ?? AttributedString(text)
     }
 
     private func export() {

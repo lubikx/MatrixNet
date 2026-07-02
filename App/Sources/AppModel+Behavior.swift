@@ -28,12 +28,19 @@ extension AppModel {
                 behaviorAnomaliesByApp[app] = existing
             }
 
+            // Only well-known ports carry signal; ephemeral source-side ports are
+            // noise and would bloat the persisted profile (thousands for P2P/WebRTC).
             var updated = profile ?? AppBehaviorProfile(app: app, firstSeen: now)
-            updated.record(asn: asn, port: port)
+            let before = (updated.asns.count, updated.ports.count)
+            updated.record(asn: asn, port: port < 49152 ? port : nil)
+            if (updated.asns.count, updated.ports.count) != before || profile == nil {
+                behaviorProfilesDirty = true
+            }
             behaviorProfiles[app] = updated
         }
-        if now.timeIntervalSince(lastBehaviorSave) >= 60 {
+        if behaviorProfilesDirty, now.timeIntervalSince(lastBehaviorSave) >= 60 {
             lastBehaviorSave = now
+            behaviorProfilesDirty = false
             let snapshot = behaviorProfiles
             Task.detached(priority: .utility) { BehaviorBaselineStore.save(snapshot) }
         }

@@ -13,8 +13,10 @@ struct WatchpointsSettings: View {
                 ContentUnavailableView {
                     Label("No Watchpoints", systemImage: "bell.badge")
                 } description: {
-                    Text("Add a rule to be alerted — or run your own automation — when MatrixNet "
-                        + "observes something worth watching.")
+                    Text("""
+                    Add a rule to be alerted — or run your own automation — when MatrixNet \
+                    observes something worth watching.
+                    """)
                 }
                 .frame(maxWidth: .infinity, minHeight: 180)
             } else {
@@ -25,6 +27,7 @@ struct WatchpointsSettings: View {
                         }
                     }
                 }
+                .frame(minHeight: 240, maxHeight: 460)
             }
             HStack {
                 Button {

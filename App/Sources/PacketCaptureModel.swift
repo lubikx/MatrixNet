@@ -128,9 +128,9 @@ final class PacketCaptureModel: NSObject, CaptureClient, @unchecked Sendable {
         connection.remoteObjectInterface = NSXPCInterface(with: CaptureControl.self)
         connection.exportedInterface = NSXPCInterface(with: CaptureClient.self)
         connection.exportedObject = self
-        connection.invalidationHandler = { [weak self] in
+        connection.invalidationHandler = { [weak self, weak connection] in
             Task { @MainActor in
-                guard let self else { return }
+                guard let self, self.connection === connection else { return }
                 // Only report an invalidation that ended a live capture: a
                 // deliberate stopCapture() has already cleared isCapturing by
                 // the time this async handler runs.
@@ -141,11 +141,12 @@ final class PacketCaptureModel: NSObject, CaptureClient, @unchecked Sendable {
                 self.endAttributionSession()
             }
         }
-        connection.interruptionHandler = { [weak self] in
+        connection.interruptionHandler = { [weak self, weak connection] in
             Task { @MainActor in
-                self?.isCapturing = false
-                self?.lastError = "Helper interrupted — press Start to reconnect."
-                self?.endAttributionSession()
+                guard let self, self.connection === connection else { return }
+                self.isCapturing = false
+                self.lastError = "Helper interrupted — press Start to reconnect."
+                self.endAttributionSession()
             }
         }
         connection.resume()
@@ -159,8 +160,12 @@ final class PacketCaptureModel: NSObject, CaptureClient, @unchecked Sendable {
         } as? CaptureControl
         proxy?.startCapture(bpfFilter: nil) { [weak self] success, error in
             Task { @MainActor in
-                self?.isCapturing = success
-                if !success { self?.lastError = error ?? "Capture failed to start" }
+                guard let self else { return }
+                self.isCapturing = success
+                // The app-traffic source flips to the packet overlay on success;
+                // drop upload baselines so the switch isn't read as a spike.
+                if success { self.watchpoints?.resetUploadBaseline() }
+                if !success { self.lastError = error ?? "Capture failed to start" }
             }
         }
     }
@@ -180,6 +185,9 @@ final class PacketCaptureModel: NSObject, CaptureClient, @unchecked Sendable {
     private func endAttributionSession() {
         dnsLeaks.removeAll()
         dnsLeakByApp.removeAll()
+        // The app-traffic source flips back to NStat totals here; drop the
+        // upload baselines so a high-upload watchpoint doesn't trip on the jump.
+        watchpoints?.resetUploadBaseline()
         guard let attribution else { return }
         Task { await attribution.endCaptureSession() }
     }
@@ -205,20 +213,30 @@ final class PacketCaptureModel: NSObject, CaptureClient, @unchecked Sendable {
         let stamp = Int(end.timeIntervalSince1970)
         let url = directory.appendingPathComponent("watchpoint-\(stamp).pcapng")
 
-        let records: [(linkType: UInt32, record: CapturedRecord)] = selected.map { packet in
+        // Serialize (multi-MB) and write off the main actor — this can fire from
+        // a watchpoint on the ~1s tick, and blocking the main thread there is the
+        // exact anti-pattern the perf work removed elsewhere.
+        let records = Self.pcapngRecords(for: selected)
+        Task.detached(priority: .utility) {
+            try? Data(PcapNGWriter.pcapng(records: records)).write(to: url)
+        }
+    }
+
+    /// Builds pcapng records (with per-packet process attribution) from rows.
+    static func pcapngRecords(for rows: [PacketRow]) -> [(linkType: UInt32, record: CapturedRecord)] {
+        rows.map { packet in
             let comment = packet.pid > 0 ? "\(packet.processName) (pid \(packet.pid))" : nil
-            return (Self.pcapLinkType(packet.linkType), CapturedRecord(
+            return (pcapLinkType(packet.linkType), CapturedRecord(
                 timestampMicros: UInt64(packet.timestamp.timeIntervalSince1970 * 1_000_000),
                 originalLength: packet.bytes.count,
                 data: packet.bytes,
                 comment: comment
             ))
         }
-        try? Data(PcapNGWriter.pcapng(records: records)).write(to: url)
     }
 
     /// Maps a captured packet's link layer to its pcap DLT.
-    private static func pcapLinkType(_ linkType: LinkLayerType) -> UInt32 {
+    static func pcapLinkType(_ linkType: LinkLayerType) -> UInt32 {
         switch linkType {
         case .ethernet: PcapLinkType.ethernet
         case .rawIP: PcapLinkType.raw

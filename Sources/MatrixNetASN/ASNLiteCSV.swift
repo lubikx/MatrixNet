@@ -17,8 +17,8 @@ public enum ASNLiteCSV {
         let fields = line.split(separator: ",", maxSplits: 3, omittingEmptySubsequences: false)
         guard fields.count == 4 else { return nil }
         guard let number = UInt32(fields[2]), number != 0 else { return nil }
-        let start = fields[0].trimmingCharacters(in: .whitespaces)
-        let end = fields[1].trimmingCharacters(in: .whitespaces)
+        let start = fields[0].trimmingCharacters(in: .whitespacesAndNewlines)
+        let end = fields[1].trimmingCharacters(in: .whitespacesAndNewlines)
         guard !start.isEmpty, !end.isEmpty else { return nil }
         return Line(start: start, end: end, number: number, organization: unquoted(String(fields[3])))
     }
@@ -26,7 +26,7 @@ public enum ASNLiteCSV {
     /// Strips a surrounding quote pair and unescapes doubled quotes; unquoted
     /// values pass through trimmed.
     private static func unquoted(_ raw: String) -> String {
-        let trimmed = raw.trimmingCharacters(in: .whitespaces)
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard trimmed.count >= 2, trimmed.hasPrefix("\""), trimmed.hasSuffix("\"") else { return trimmed }
         return String(trimmed.dropFirst().dropLast()).replacingOccurrences(of: "\"\"", with: "\"")
     }

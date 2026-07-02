@@ -26,7 +26,10 @@ public enum ASNUpdatePolicy {
     /// file lacking it is malformed and must not erase IPv6 coverage.
     public static func isValidDatabase(_ data: Data) -> Bool {
         guard let database = ASNDatabase(data: data) else { return false }
-        return database.hasIPv6
+        // Require *both* families: a file gutted either way (v4- or v6-only,
+        // e.g. an upstream format change parsing to zero rows in one family)
+        // must not replace a complete database and erase that family's coverage.
+        return database.hasIPv4 && database.hasIPv6
     }
 
     /// Whether to attempt a download now. Downloads when forced, when no usable

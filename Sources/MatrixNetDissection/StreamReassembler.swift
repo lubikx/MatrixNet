@@ -13,6 +13,10 @@ public struct StreamReassembler {
     /// whose growth would exceed the cap are dropped (never partially stored).
     private let maxBufferedBytes: Int
     private var bufferedBytes = 0
+    /// Set once a segment is refused because it would exceed the buffer cap, so
+    /// the reassembled stream can be reported as incomplete rather than silently
+    /// truncated.
+    private var droppedByCap = false
 
     public init(maxBufferedBytes: Int = 4_194_304) {
         self.maxBufferedBytes = maxBufferedBytes
@@ -27,7 +31,10 @@ public struct StreamReassembler {
             // keep existing
         } else {
             let growth = payload.count - (segments[sequenceNumber]?.count ?? 0)
-            guard bufferedBytes + growth <= maxBufferedBytes else { return }
+            guard bufferedBytes + growth <= maxBufferedBytes else {
+                droppedByCap = true
+                return
+            }
             bufferedBytes += growth
             segments[sequenceNumber] = payload
         }
@@ -44,8 +51,10 @@ public struct StreamReassembler {
         assemble().bytes
     }
 
-    /// Whether any received data lies beyond a gap (i.e. data is missing).
+    /// Whether any received data lies beyond a gap (i.e. data is missing), or a
+    /// segment was dropped because it hit the buffer cap.
     public var hasGaps: Bool {
+        if droppedByCap { return true }
         guard let base else { return false }
         let end = assemble().end
         return segments.keys.contains { ($0 &- base) > end }

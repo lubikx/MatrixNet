@@ -22,13 +22,20 @@ struct FollowStreamData: Identifiable {
     /// `allPackets`. Returns `nil` if the selected packet is not a TCP flow.
     static func build(selected: PacketRow, allPackets: [PacketRow]) -> FollowStreamData? {
         let dissector = PacketDissector()
-        guard let selectedTuple = dissector.dissect(selected.bytes, linkType: selected.linkType).fiveTuple,
-              selectedTuple.proto == .tcp else { return nil }
+        // Light dissection + payload carve only — no field trees. Building the
+        // full detailed tree for up to 5000 packets here would stall the click.
+        let selectedDissected = dissector.dissect(selected.bytes, linkType: selected.linkType, detailed: false)
+        guard let selectedTuple = selectedDissected.fiveTuple, selectedTuple.proto == .tcp else { return nil }
         let flowKey = selectedTuple.flowKey
 
         var segments: [TCPConversation.Segment] = []
         for packet in allPackets {
-            let dissected = dissector.dissect(packet.bytes, linkType: packet.linkType)
+            let dissected = dissector.dissect(
+                packet.bytes,
+                linkType: packet.linkType,
+                detailed: false,
+                carvePayload: true
+            )
             guard let tuple = dissected.fiveTuple, tuple.flowKey == flowKey,
                   let tcp = dissected.tcpSegment, let payload = dissected.applicationPayload else { continue }
             segments.append(TCPConversation.Segment(
@@ -68,8 +75,10 @@ struct FollowStreamView: View {
                 ContentUnavailableView(
                     "No Stream Data",
                     systemImage: "text.alignleft",
-                    description: Text("This flow carried no cleartext payload — it may be encrypted (TLS) "
-                        + "or captured after its data had already passed.")
+                    description: Text("""
+                    This flow carried no cleartext payload — it may be encrypted (TLS) \
+                    or captured after its data had already passed.
+                    """)
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
@@ -98,6 +107,11 @@ struct FollowStreamView: View {
                 }
             }
             Spacer()
+            if isCapped {
+                Label("Truncated", systemImage: "scissors")
+                    .font(.caption).foregroundStyle(Theme.advisory)
+                    .help("Only the first part is shown; export the pcapng for the full stream.")
+            }
             if stream.hasGaps {
                 Label("Incomplete", systemImage: "exclamationmark.triangle.fill")
                     .font(.caption).foregroundStyle(Theme.advisory)
@@ -114,6 +128,11 @@ struct FollowStreamView: View {
         .padding(12)
     }
 
+    /// Cap the bytes rendered per direction: a multi-MB stream would otherwise
+    /// hand CoreText a single huge Text and freeze the sheet (worse in hex, which
+    /// is ~4× larger). Beyond this the user should export the pcapng instead.
+    private static let displayCap = 128 * 1024
+
     /// The two directions interleaved into one transcript: client bytes in the
     /// outbound colour, server bytes in the inbound colour. Directions are shown
     /// in blocks (client first) since precise wire interleaving isn't recoverable
@@ -121,17 +140,26 @@ struct FollowStreamView: View {
     private var rendered: AttributedString {
         var result = AttributedString()
         if !stream.outbound.isEmpty {
-            var client = AttributedString(format(stream.outbound))
+            var client = AttributedString(format(capped(stream.outbound)))
             client.foregroundColor = Theme.outbound
             result += client
         }
         if !stream.inbound.isEmpty {
             if !stream.outbound.isEmpty { result += AttributedString("\n") }
-            var server = AttributedString(format(stream.inbound))
+            var server = AttributedString(format(capped(stream.inbound)))
             server.foregroundColor = Theme.inbound
             result += server
         }
         return result
+    }
+
+    /// Whether either direction exceeds the display cap.
+    private var isCapped: Bool {
+        stream.outbound.count > Self.displayCap || stream.inbound.count > Self.displayCap
+    }
+
+    private func capped(_ bytes: [UInt8]) -> [UInt8] {
+        bytes.count > Self.displayCap ? Array(bytes.prefix(Self.displayCap)) : bytes
     }
 
     private func format(_ bytes: [UInt8]) -> String {
@@ -153,7 +181,10 @@ struct FollowStreamView: View {
             let chunk = bytes[offset ..< min(offset + 16, bytes.count)]
             let hex = chunk.map { String(format: "%02x", $0) }.joined(separator: " ")
             let ascii = chunk.map { (0x20 ... 0x7E).contains($0) ? String(UnicodeScalar($0)) : "." }.joined()
-            lines.append(String(format: "%04x  %-47@  %@", offset, hex as NSString, ascii as NSString))
+            // `%-47@` does not pad NSString, so a short final row's ASCII column
+            // would misalign; pad the hex column ourselves.
+            let paddedHex = hex.padding(toLength: 47, withPad: " ", startingAt: 0)
+            lines.append(String(format: "%04x  %@  %@", offset, paddedHex, ascii))
         }
         return lines.joined(separator: "\n")
     }

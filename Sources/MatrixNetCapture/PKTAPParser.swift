@@ -34,10 +34,13 @@ public enum PKTAPParser {
         static let minimumHeader = comm + commLength
     }
 
-    // pth_flags direction bits. Note: the header's constant names are the
-    // opposite of their documented meaning — 0x1 means outgoing, 0x2 incoming.
-    private static let flagOutgoing: UInt32 = 0x1
-    private static let flagIncoming: UInt32 = 0x2
+    // pth_flags direction bits (bsd/net/pktap.h + pktap.c). Apple's header
+    // *comments* are famously swapped ("PTH_FLAG_DIR_IN 0x1 /* Outgoing */"),
+    // but the kernel follows the constant names: pktap.c sets
+    // `outgoing ? PTH_FLAG_DIR_OUT(0x2) : PTH_FLAG_DIR_IN(0x1)`, and Apple's own
+    // libpcap maps 0x1→inbound, 0x2→outbound. So 0x2 is outgoing, 0x1 incoming.
+    private static let flagOutgoing: UInt32 = 0x2
+    private static let flagIncoming: UInt32 = 0x1
 
     public static func parse(_ bytes: [UInt8]) -> PKTAPPacket? {
         guard bytes.count >= Offset.minimumHeader else { return nil }

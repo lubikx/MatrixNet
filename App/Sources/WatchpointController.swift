@@ -40,6 +40,16 @@ final class WatchpointController {
         perform(engine.evaluate(event, rules: rules, now: now))
     }
 
+    /// Drops the per-app upload baselines. Call at a packet-capture start/stop
+    /// boundary: the aggregator switches the app-traffic source there (packet
+    /// overlay ⇄ NStat session totals), so a raw delta across the switch is
+    /// meaningless — hundreds of MB in one tick — and would falsely trip a
+    /// high-upload rule for every busy app. Resetting makes the next tick
+    /// re-establish a baseline instead of diffing across the discontinuity.
+    func resetUploadBaseline() {
+        lastUploadBytes.removeAll()
+    }
+
     /// Feeds per-app cumulative upload byte counts; the controller derives each
     /// app's MB/min and raises a high-upload event when a rule's threshold is met.
     func tickUploads(_ perApp: [(app: String, bytesOut: UInt64)], now: Date = Date()) {
