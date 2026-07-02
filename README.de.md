@@ -63,6 +63,22 @@ MatrixNet ist streng **passiv — beobachten, niemals blockieren**. Keine Firewa
 - Pakete bis auf eine einzelne App oder eine einzelne Verbindung filtern.
 - Ausgewählte Pakete oder ganze Sitzungen als **pcapng** exportieren — samt Prozess-Metadaten pro Paket — zur Übergabe an Wireshark.
 
+- **Stream folgen** — den Klartext-Dialog eines erfassten TCP-Flusses rekonstruieren (beide Richtungen, nach Richtung eingefärbt, ASCII-/Hex-Umschaltung), so wie Wireshark es tut.
+- **Flugschreiber** — der Live-Paketpuffer liegt im Speicher und wird standardmäßig verworfen; sichern Sie nur die **letzten 60 Sekunden** (oder 5 Minuten) als pcapng, wenn Ihnen etwas auffällt.
+
+### 🛰️ Zuordnung und Identität
+- **Netzbetreiber (ASN)** — jeder Remote-Host wird mit der betreibenden Organisation (Cloudflare, AWS, GitHub…) beschriftet, nicht nur mit dem Land, aus einem selbstaktualisierenden, signaturgeprüften DB-IP-Datensatz. In Verbindungen und Inspektor angezeigt und durchsuchbar.
+- **Bedrohungskategorien** — ein Treffer auf einer bösartigen Sperrliste und ein **Tor-Exit-Knoten** werden unterschieden und getrennt beschriftet; die Tor-Zugehörigkeit ist beratender Kontext, keine Bedrohung.
+- **Code-Signatur des Prozesses** — der Prozess jeder Verbindung wird klassifiziert: Apple-Plattform, Mac App Store, Developer ID, Ad-hoc oder **unsigniert**, wobei unsignierte und Ad-hoc-Binärdateien markiert werden.
+- **DNS-Leck-Erkennung** — während ein VPN-/Proxy-Tunnel aktiv ist, warnt es, wenn eine App Klartext-DNS über eine physische Schnittstelle sendet und den Tunnel umgeht.
+- **Verhaltensbasislinie pro App** — jede App lernt die Netzbetreiber und Ports, die sie normalerweise nutzt; eine Verbindung zu einem nie gesehenen Betreiber oder Port wird im Inspektor angezeigt.
+
+### 🔔 Beobachtungspunkte
+- Benutzerregeln, die auf passive Signale reagieren — eine Verbindung zu einer Bedrohung oder zu Tor, ein neues Land, ein unsignierter Prozess, ein DNS-Leck oder ein Upload über einem Schwellenwert — indem sie Sie benachrichtigen, eine Flugaufzeichnung speichern oder einen **Kurzbefehl** ausführen. Nur beratend; MatrixNet blockiert nie.
+
+### 📡 Lokales Netzwerk
+- **Optionale Bonjour-Erkennung** von Geräten in Ihrem LAN — Drucker, Medienempfänger (AirPlay/Chromecast), Smart-Home-Hubs (HomeKit/Matter) und Dateifreigaben. Standardmäßig aus; die Aktivierung fragt nach der macOS-Berechtigung für lokale Netzwerke, sodass MatrixNet passiv bleibt, bis Sie danach fragen.
+
 ### 🖥️ Schreibtisch-Widget
 - Ein WidgetKit-Widget (klein / mittel / groß) zeigt die Anzahl aktiver Verbindungen, Up-/Download-Durchsatz, Sitzungssummen, die aktivsten Apps und einen Bedrohungszähler — direkt auf dem Schreibtisch oder in der Mitteilungszentrale.
 - Es aktualisiert sich live, solange das App-Fenster im Vordergrund ist; im Hintergrund begrenzt macOS die Aktualisierung von Drittanbieter-Widgets auf etwa alle 30 Minuten (WidgetKits Tagesbudget). Für sekundengenaue Raten dient die Menüleiste.

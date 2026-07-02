@@ -61,12 +61,14 @@ system) of remote addresses.
 
 ------------------------------------------------------------------------
 Threat-IP data (optional, bundled at build time via
-scripts/build-threatlist.sh) is derived from IPsum
-(https://github.com/stamparm/ipsum), released into the public domain under
-the Unlicense. IPsum aggregates publicly available blocklists; MatrixNet
-uses level 3 (addresses present on three or more independent lists). The
-list is advisory only — MatrixNet labels matching remote addresses and
-never blocks traffic.
+scripts/build-threatlist.sh) is derived from two sources. The malicious-IP
+blocklist comes from IPsum (https://github.com/stamparm/ipsum), released into
+the public domain under the Unlicense; IPsum aggregates publicly available
+blocklists and MatrixNet uses level 3 (addresses present on three or more
+independent lists). The Tor exit-node list comes from the Tor Project's bulk
+exit list (https://check.torproject.org/torbulkexitlist). Both are advisory
+only — MatrixNet labels matching remote addresses and never blocks traffic;
+Tor membership is shown as context, not as a threat.
 
 ------------------------------------------------------------------------
 World map geometry (the dotted base map and per-country centroids on the Map

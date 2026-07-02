@@ -63,6 +63,22 @@ MatrixNet es estrictamente **pasivo — observar, nunca bloquear**. Sin cortafue
 - Filtrar paquetes hasta una sola app o una sola conexión.
 - Exportar paquetes seleccionados o sesiones enteras a **pcapng** — incluyendo metadatos de proceso por paquete — para pasarlos a Wireshark.
 
+- **Seguir flujo** — reconstruye la conversación en texto plano de un flujo TCP capturado (ambos sentidos, coloreados por dirección, alternancia ASCII / hex), como hace Wireshark.
+- **Registrador de vuelo** — el búfer de paquetes en vivo reside en memoria y se descarta por defecto; guarda solo los **últimos 60 segundos** (o 5 minutos) en un pcapng cuando algo te llame la atención.
+
+### 🛰️ Atribución e identidad
+- **Operador de red (ASN)** — cada host remoto se etiqueta con la organización que lo opera (Cloudflare, AWS, GitHub…), no solo con su país, desde un conjunto de datos DB-IP autoactualizado y verificado por firma. Se muestra en Conexiones y en el inspector, y es buscable.
+- **Categorías de amenaza** — un acierto en una lista de bloqueo maliciosa y un **nodo de salida Tor** se distinguen y etiquetan por separado; la pertenencia a Tor es contexto informativo, no una amenaza.
+- **Firma de código del proceso** — el proceso de cada conexión se clasifica: plataforma Apple, Mac App Store, Developer ID, ad-hoc o **sin firmar**, marcando los binarios sin firmar y ad-hoc.
+- **Detección de fugas de DNS** — mientras un túnel VPN/proxy está activo, avisa cuando una app envía DNS en texto plano por una interfaz física, sorteando el túnel.
+- **Línea base de comportamiento por app** — cada app aprende los operadores de red y los puertos que suele usar; una conexión a un operador o puerto nunca visto se muestra en el inspector.
+
+### 🔔 Puntos de control
+- Reglas de usuario que reaccionan a señales pasivas — una conexión a una amenaza o a Tor, un país nuevo, un proceso sin firmar, una fuga de DNS o una subida por encima de un umbral — notificándote, guardando una grabación de vuelo o ejecutando un **Atajo**. Solo informativo; MatrixNet nunca bloquea.
+
+### 📡 Red local
+- **Descubrimiento Bonjour opcional** de dispositivos de tu LAN — impresoras, receptores multimedia (AirPlay/Chromecast), hubs domóticos (HomeKit/Matter) y recursos compartidos. Desactivado por defecto; activarlo solicita el permiso de red local de macOS, así que MatrixNet permanece pasivo hasta que lo pidas.
+
 ### 🖥️ Widget de escritorio
 - Un widget de WidgetKit (pequeño / mediano / grande) muestra el número de conexiones activas, el rendimiento de subida/bajada, los totales de la sesión, las apps más activas y un recuento de amenazas — en el escritorio o en el Centro de notificaciones.
 - Se actualiza en vivo mientras la ventana de la app está en primer plano; en segundo plano, macOS limita el refresco de los widgets de terceros a aproximadamente una vez cada 30 minutos (presupuesto diario de WidgetKit). Para tasas al segundo, mira la barra de menús.
