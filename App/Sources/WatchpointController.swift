@@ -45,6 +45,16 @@ final class WatchpointController {
         }
     }
 
+    /// Writes any debounce-pending rule edit immediately. Call on app
+    /// termination: an edit made within the debounce window would otherwise
+    /// die with the pending task and be lost.
+    func flushPendingSave() {
+        guard saveTask != nil else { return }
+        saveTask?.cancel()
+        saveTask = nil
+        WatchpointStore.save(rules)
+    }
+
     /// Whether any enabled rule listens for `trigger` — lets callers skip the
     /// (sometimes non-trivial) work of building an event nobody wants.
     func hasEnabledRule(for trigger: WatchpointTrigger) -> Bool {

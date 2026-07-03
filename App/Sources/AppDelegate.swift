@@ -53,10 +53,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         false
     }
 
-    /// Persist the final (sub-30s) usage interval before quitting: the periodic
-    /// flush is throttled to 30s, so a quit would otherwise drop the last window.
-    /// `.terminateLater` keeps the app alive until the async flush replies.
+    /// Persist the final (sub-30s) usage interval and any debounce-pending
+    /// watchpoint edit before quitting: the periodic usage flush is throttled
+    /// to 30s and rule saves are debounced 0.4s, so a quit would otherwise
+    /// drop the last window / the last edit. `.terminateLater` keeps the app
+    /// alive until the async flush replies.
     func applicationShouldTerminate(_: NSApplication) -> NSApplication.TerminateReply {
+        watchpoints.flushPendingSave()
         Task {
             await model.flushUsageNow()
             NSApp.reply(toApplicationShouldTerminate: true)
