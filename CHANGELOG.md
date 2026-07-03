@@ -8,6 +8,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 > This project follows [Semantic Versioning](https://semver.org): **MAJOR** for
 > incompatible changes, **MINOR** for new features, **PATCH** for bug fixes.
 
+## [Unreleased]
+
+### Fixed
+- **DNS-leak “Show packets” now finds its packets with domain display on.** The
+  packet search matches both the raw `IP:port` and the domain-rewritten form of
+  a summary, so the hand-off from the leak warning no longer lands on an empty
+  filtered list when the DNS server’s name is known.
+- **Rapid capture stop/start can no longer race the helper’s BPF session.** The
+  privileged helper closes its capture descriptor from the dispatch source’s
+  cancellation handler (the kernel reuses descriptor numbers immediately), and
+  the app blocks a second Start while the first handshake is still in flight.
+- **A failed daily maintenance sweep retries within the hour.** The SwiftData
+  change-log purge no longer skips a whole day when a write clash makes one
+  attempt fail, keeping the store from regrowing unnoticed.
+- **Fewer wasted refreshes and lookups.** Connection-quality and fingerprint
+  updates only re-render inspectors on real changes, and proxied-destination
+  DoH lookups are no longer re-issued every second while one is in flight.
+- **Long sessions stay bounded.** The hostname table, the destination/
+  fingerprint baselines, and the icon cache all gained hard caps; a recycled
+  PID no longer shows the previous process’s icon.
+- **Forged packet-capture files can’t fabricate records.** The pcapng reader
+  rejects blocks whose declared lengths would read a neighbouring block’s
+  bytes, and the world-map asset validates its cell count before allocating.
+
 ## [1.10.1] - 2026-07-03
 
 ### Fixed
