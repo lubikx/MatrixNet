@@ -68,6 +68,10 @@ public final class AppModel {
     var newDestinationNotifier: NewDestinationNotifier?
     /// Evaluates user watchpoint rules; set by the app delegate at launch.
     var watchpoints: WatchpointController?
+    /// Apps awaiting a code-signature verdict for the unsigned-process
+    /// watchpoint: a short-lived process's connections are gone before the
+    /// background evaluation lands, so its verdict is re-checked here.
+    @ObservationIgnored var pendingSignatureChecks = PendingSignatureChecks()
     let preferences = Preferences(defaults: SharedMetricsStore.sharedDefaults ?? .standard)
 
     /// Recovers the real country of proxied (fake-IP) flows by resolving their

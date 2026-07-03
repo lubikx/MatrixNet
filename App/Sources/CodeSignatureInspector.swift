@@ -38,6 +38,14 @@ enum CodeSignatureInspector {
         return nil
     }
 
+    /// The cached verdict for an executable path, if its background evaluation
+    /// has completed. Pure cache read — never schedules work. Lets the pending
+    /// unsigned-process re-check consume verdicts for apps whose connections
+    /// (and `AppIdentity`) are already gone.
+    static func cachedStatus(forPath path: String) -> CodeSignatureStatus? {
+        cache[path]
+    }
+
     /// Gathers raw signing facts for one binary and classifies them. Runs off the
     /// main thread. Returns `nil` when the binary cannot be read at all.
     nonisolated private static func evaluate(_ path: String) -> CodeSignatureStatus? {

@@ -80,17 +80,39 @@ extension AppModel {
             }
         }
         if watchpoints.hasEnabledRule(for: .unsignedProcess) {
-            for connection in connections
-                where connection.state == .active
-                && CodeSignatureInspector.status(for: connection.app)?.isUntrusted == true {
+            evaluateUnsignedProcesses(connections: connections, watchpoints: watchpoints, now: now)
+        }
+        watchpoints.tickUploads(topApps.map { (app: $0.app.displayName, bytesOut: $0.bytesOut) }, now: now)
+    }
+
+    /// The unsigned-process rule: fires for active connections with an
+    /// untrusted verdict, and — because verdicts are computed in the background
+    /// — remembers apps still awaiting one so a short-lived process's verdict
+    /// landing after its connections closed can still alert.
+    private func evaluateUnsignedProcesses(
+        connections: [Connection], watchpoints: WatchpointController, now: Date
+    ) {
+        for connection in connections where connection.state == .active {
+            guard let path = connection.app.executablePath, !path.isEmpty else { continue }
+            if let status = CodeSignatureInspector.status(for: connection.app) {
+                pendingSignatureChecks.resolve(key: path)
+                guard status.isUntrusted else { continue }
                 watchpoints.handle(
                     app: connection.app.displayName,
                     trigger: .unsignedProcess,
                     detail: connection.app.displayName,
                     now: now
                 )
+            } else {
+                pendingSignatureChecks.record(key: path, app: connection.app.displayName, now: now)
             }
         }
-        watchpoints.tickUploads(topApps.map { (app: $0.app.displayName, bytesOut: $0.bytesOut) }, now: now)
+        // Verdicts that landed after the process's connections closed.
+        for entry in pendingSignatureChecks.entries(now: now) {
+            guard let status = CodeSignatureInspector.cachedStatus(forPath: entry.key) else { continue }
+            pendingSignatureChecks.resolve(key: entry.key)
+            guard status.isUntrusted else { continue }
+            watchpoints.handle(app: entry.app, trigger: .unsignedProcess, detail: entry.app, now: now)
+        }
     }
 }
