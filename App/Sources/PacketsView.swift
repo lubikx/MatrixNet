@@ -58,23 +58,15 @@ struct PacketsView: View {
         quickFilter != .all || !search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
-    /// Matches a packet against the filter by process, protocol, or summary
-    /// (which carries the addresses and ports).
+    /// Matches a packet against the filter by process, protocol, or summary —
+    /// both the raw (IP) and displayed (domain-rewritten) summary forms, so a
+    /// handed-off query like the DNS-leak banner's "IP:port" keeps matching
+    /// while the domains toggle is on, and vice versa.
     private func matches(_ packet: PacketRow, _ query: String) -> Bool {
-        let terms = query
-            .lowercased()
-            .split(whereSeparator: \.isWhitespace)
-            .map(String.init)
-        guard !terms.isEmpty else { return true }
-
-        let fields = [
-            packet.processName.lowercased(),
-            packet.highestProtocol.lowercased(),
-            displaySummary(packet).lowercased()
-        ]
-        return terms.allSatisfy { term in
-            fields.contains { $0.contains(term) }
-        }
+        var fields = [packet.processName, packet.highestProtocol, packet.summary]
+        let display = displaySummary(packet)
+        if display != packet.summary { fields.append(display) }
+        return PacketSearch.matches(query: query, fields: fields)
     }
 
     var body: some View {
