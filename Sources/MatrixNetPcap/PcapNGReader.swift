@@ -25,10 +25,13 @@ public enum PcapNGReader {
             let length = Int(blockLength)
             guard length >= 12, offset + length <= bytes.count else { break }
 
+            // Blocks shorter than their type's fixed layout are skipped, not
+            // parsed: reading their "fields" at fixed offsets would actually
+            // read the neighbouring block's bytes and fabricate values.
             switch blockType {
-            case 0x0000_0001: // Interface Description Block
+            case 0x0000_0001 where length >= 20: // Interface Description Block
                 linkType = u32(offset + 8).map { $0 & 0xFFFF }
-            case 0x0000_0006: // Enhanced Packet Block
+            case 0x0000_0006 where length >= 32: // Enhanced Packet Block
                 if let record = readEnhancedPacket(bytes, at: offset, length: length, u32: u32) {
                     records.append(record)
                 }
@@ -57,7 +60,11 @@ public enum PcapNGReader {
         }
         let dataStart = offset + 28
         let captured = Int(capturedLength)
-        guard dataStart + captured <= bytes.count else { return nil }
+        // The packet data must fit inside this block (before its trailing
+        // length word) — bounding only by the whole buffer would let a lying
+        // capturedLength swallow the next block's bytes as packet data. The
+        // caller already guarantees offset + length <= bytes.count.
+        guard dataStart + captured <= offset + length - 4 else { return nil }
         // Options follow the padded packet data, before the trailing block length.
         let optionsStart = dataStart + ((captured + 3) & ~3)
         let optionsEnd = offset + length - 4
