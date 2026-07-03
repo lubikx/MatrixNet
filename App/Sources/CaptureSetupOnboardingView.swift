@@ -68,6 +68,9 @@ struct CaptureSetupOnboardingView: View {
                         Label(actionTitle(for: secondaryAction), systemImage: actionIcon(for: secondaryAction))
                     }
                     .buttonStyle(.bordered)
+                    // Error recovery (reinstall after a capture failure) reads
+                    // differently from a plain setup step.
+                    .tint(state.showsErrorRecovery ? Theme.advisory : nil)
                 }
             }
         }

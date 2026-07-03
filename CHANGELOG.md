@@ -31,6 +31,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Forged packet-capture files can’t fabricate records.** The pcapng reader
   rejects blocks whose declared lengths would read a neighbouring block’s
   bytes, and the world-map asset validates its cell count before allocating.
+- **Usage rankings always mean all traffic.** Leaving “By App” clears the app
+  drill-down instead of silently scoping the country/domain rankings to the
+  previously selected app with nothing on screen saying so.
+- **Filtered-out lists say so.** Connections and History now show a “no
+  matches” state with a clear-filters button when a search (or time range)
+  hides every row, matching the packet list.
+- **DNS leaks are announced to VoiceOver** the moment one is detected, and the
+  capture setup’s error-recovery action is visually distinct from ordinary
+  setup steps.
+
+### CI
+- CI now compiles the app, widget, and helper targets (previously only the
+  Swift packages), lints the widget sources, and the localization guard also
+  checks strings that begin with an interpolation.
+- Publishing a release automatically re-runs the three data-asset workflows,
+  removing the manual “re-attach signed assets” follow-up.
 
 ## [1.10.1] - 2026-07-03
 

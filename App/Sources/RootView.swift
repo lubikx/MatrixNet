@@ -100,6 +100,13 @@ private struct MonitorStatusBar: View {
         .accessibilityLabel("Status")
         .accessibilityValue(accessibilityValue)
         .accessibilityHint("Opens monitoring status details.")
+        // Actively announce a new leak: the accessibilityValue above is only
+        // read when focus lands on this control, and a VoiceOver user working
+        // elsewhere in the window would never hear it.
+        .onChange(of: capture.dnsLeaks.count) { oldCount, newCount in
+            guard newCount > oldCount else { return }
+            AccessibilityNotification.Announcement(String(localized: "DNS leak detected")).post()
+        }
     }
 
     private var compactStatus: some View {
