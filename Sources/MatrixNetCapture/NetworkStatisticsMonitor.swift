@@ -15,16 +15,17 @@ import MatrixNetModel
 /// All framework callbacks run on a private serial queue; mutable state is only
 /// touched there (and via `queue.sync` in `stop()`), so the type is safe to share.
 public final class NetworkStatisticsMonitor: ConnectionMonitoring, @unchecked Sendable {
-    private typealias AddedBlock = @convention(block) (OpaquePointer?) -> Void
-    private typealias DictBlock = @convention(block) (CFDictionary?) -> Void
-    private typealias VoidBlock = @convention(block) () -> Void
+    // Internal (not private) so tests can inject C-convention fakes.
+    typealias AddedBlock = @convention(block) (OpaquePointer?) -> Void
+    typealias DictBlock = @convention(block) (CFDictionary?) -> Void
+    typealias VoidBlock = @convention(block) () -> Void
     // Block parameters are `@escaping`: the framework copies and retains them.
-    private typealias FnCreate = @convention(c) (CFAllocator?, OpaquePointer?, @escaping AddedBlock) -> OpaquePointer?
-    private typealias FnAddAll = @convention(c) (OpaquePointer?) -> Int32
-    private typealias FnSetDict = @convention(c) (OpaquePointer?, @escaping DictBlock) -> Void
-    private typealias FnSetVoid = @convention(c) (OpaquePointer?, @escaping VoidBlock) -> Void
-    private typealias FnQuery = @convention(c) (OpaquePointer?, @escaping VoidBlock) -> Void
-    private typealias FnDestroy = @convention(c) (OpaquePointer?) -> Void
+    typealias FnCreate = @convention(c) (CFAllocator?, OpaquePointer?, @escaping AddedBlock) -> OpaquePointer?
+    typealias FnAddAll = @convention(c) (OpaquePointer?) -> Int32
+    typealias FnSetDict = @convention(c) (OpaquePointer?, @escaping DictBlock) -> Void
+    typealias FnSetVoid = @convention(c) (OpaquePointer?, @escaping VoidBlock) -> Void
+    typealias FnQuery = @convention(c) (OpaquePointer?, @escaping VoidBlock) -> Void
+    typealias FnDestroy = @convention(c) (OpaquePointer?) -> Void
 
     private let handle: UnsafeMutableRawPointer
     private let create: FnCreate
@@ -52,7 +53,7 @@ public final class NetworkStatisticsMonitor: ConnectionMonitoring, @unchecked Se
     private static let frameworkPath =
         "/System/Library/PrivateFrameworks/NetworkStatistics.framework/NetworkStatistics"
 
-    public init?() {
+    public convenience init?() {
         guard let handle = dlopen(Self.frameworkPath, RTLD_NOW) else { return nil }
         func bind<T>(_ name: String, _: T.Type) -> T? {
             guard let symbol = dlsym(handle, name) else { return nil }
@@ -70,6 +71,32 @@ public final class NetworkStatisticsMonitor: ConnectionMonitoring, @unchecked Se
             dlclose(handle)
             return nil
         }
+        self.init(
+            handle: handle,
+            create: create,
+            addAllTCP: addAllTCP,
+            addAllUDP: addAllUDP,
+            setDescription: setDescription,
+            setCounts: setCounts,
+            setRemoved: setRemoved,
+            queryAll: queryAll,
+            destroy: destroy
+        )
+    }
+
+    /// Test seam: injects the framework entry points directly. The public
+    /// `init?()` binds them from the real private framework via dlopen.
+    init(
+        handle: UnsafeMutableRawPointer,
+        create: FnCreate,
+        addAllTCP: FnAddAll,
+        addAllUDP: FnAddAll,
+        setDescription: FnSetDict,
+        setCounts: FnSetDict,
+        setRemoved: FnSetVoid,
+        queryAll: FnQuery,
+        destroy: FnDestroy
+    ) {
         self.handle = handle
         self.create = create
         self.addAllTCP = addAllTCP
@@ -84,9 +111,12 @@ public final class NetworkStatisticsMonitor: ConnectionMonitoring, @unchecked Se
     public func start() -> AsyncStream<ConnectionEvent> {
         AsyncStream { continuation in
             queue.async { [weak self] in
-                // If stop() ran before this async setup, abort instead of leaving
-                // a zombie manager + timer behind.
-                guard let self, !self.isStopped else {
+                // If stop() ran before this async setup, abort instead of
+                // leaving a zombie manager + timer behind. Same for a start()
+                // while already running: proceeding would overwrite the live
+                // continuation (its consumer hangs forever), leak the old
+                // NStatManager undestroyed, and double up query timers.
+                guard let self, !self.isStopped, self.manager == nil else {
                     continuation.finish()
                     return
                 }
