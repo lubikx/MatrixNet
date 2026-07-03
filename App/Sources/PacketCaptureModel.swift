@@ -43,6 +43,11 @@ final class PacketCaptureModel: NSObject, CaptureClient, @unchecked Sendable {
 
     private(set) var helperState: HelperState = .notRegistered
     private(set) var isCapturing = false
+    /// True from startCapture() until its XPC reply lands. isCapturing only
+    /// flips on that reply, so without this a second click mid-handshake passed
+    /// the re-entrancy guard, invalidated the first connection, and let the two
+    /// replies race the final isCapturing/lastError state.
+    private var isStarting = false
     private(set) var lastError: String?
     private(set) var packets: [PacketRow] = []
 
@@ -111,13 +116,14 @@ final class PacketCaptureModel: NSObject, CaptureClient, @unchecked Sendable {
     }
 
     func startCapture() {
-        guard !isCapturing else { return }
+        guard !isCapturing, !isStarting else { return }
         lastError = nil
         refreshState()
         guard helperState == .enabled else {
             enableHelper()
             return
         }
+        isStarting = true
         // After an interruption the dead connection is still referenced here;
         // replacing it without invalidating first would deallocate a live
         // NSXPCConnection, which Apple documents as a programming error (its
@@ -137,6 +143,7 @@ final class PacketCaptureModel: NSObject, CaptureClient, @unchecked Sendable {
                 if self.isCapturing {
                     self.lastError = "Helper connection closed — press Start to reconnect."
                 }
+                self.isStarting = false
                 self.isCapturing = false
                 self.endAttributionSession()
             }
@@ -144,6 +151,7 @@ final class PacketCaptureModel: NSObject, CaptureClient, @unchecked Sendable {
         connection.interruptionHandler = { [weak self, weak connection] in
             Task { @MainActor in
                 guard let self, self.connection === connection else { return }
+                self.isStarting = false
                 self.isCapturing = false
                 self.lastError = "Helper interrupted — press Start to reconnect."
                 self.endAttributionSession()
@@ -152,15 +160,26 @@ final class PacketCaptureModel: NSObject, CaptureClient, @unchecked Sendable {
         connection.resume()
         self.connection = connection
 
-        let proxy = connection.remoteObjectProxyWithErrorHandler { [weak self] error in
+        // Both closures guard on `self.connection === connection` (matching the
+        // invalidation/interruption handlers above): a reply from a connection
+        // that has since been replaced must not overwrite the current session's
+        // isCapturing/lastError.
+        let proxy = connection.remoteObjectProxyWithErrorHandler { [weak self, weak connection] error in
             Task { @MainActor in
-                self?.isCapturing = false
-                self?.lastError = error.localizedDescription
+                guard let self, self.connection === connection else { return }
+                self.isStarting = false
+                self.isCapturing = false
+                self.lastError = error.localizedDescription
             }
         } as? CaptureControl
-        proxy?.startCapture(bpfFilter: nil) { [weak self] success, error in
+        guard let proxy else {
+            isStarting = false
+            return
+        }
+        proxy.startCapture(bpfFilter: nil) { [weak self, weak connection] success, error in
             Task { @MainActor in
-                guard let self else { return }
+                guard let self, self.connection === connection else { return }
+                self.isStarting = false
                 self.isCapturing = success
                 // The app-traffic source flips to the packet overlay on success;
                 // drop upload baselines so the switch isn't read as a spike.
@@ -174,6 +193,7 @@ final class PacketCaptureModel: NSObject, CaptureClient, @unchecked Sendable {
         (connection?.remoteObjectProxy as? CaptureControl)?.stopCapture()
         connection?.invalidate()
         connection = nil
+        isStarting = false
         isCapturing = false
         endAttributionSession()
     }
