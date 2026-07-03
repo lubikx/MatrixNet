@@ -28,25 +28,38 @@ SOURCE_DIRS = ["App/Sources", "Widget/Sources"]
 
 # SwiftUI initializers / view modifiers whose leading string literal argument is
 # a LocalizedStringKey. A literal here that is absent from the catalog renders
-# verbatim in every locale. `Text(verbatim:)` lines are excluded by the caller.
-_LOCALIZED_PATTERNS = [
-    re.compile(r'\b%s\(\s*"((?:[^"\\]|\\.)*)"' % name)
-    for name in (
-        "Text", "Button", "Label", "Toggle", "Picker", "Section", "Menu",
-        "Stepper", "TextField", "Link", "DatePicker", "LocalizedStringKey",
-        "LabeledContent", "GroupBox", "ProgressView", "DisclosureGroup",
-        "Gauge", "Tab", "Toggle", "Stepper",
-    )
-] + [
-    re.compile(r'\.%s\(\s*"((?:[^"\\]|\\.)*)"' % name)
-    for name in (
-        "navigationTitle", "navigationSubtitle", "help", "confirmationDialog",
-        "alert", "accessibilityLabel", "badge",
-    )
-] + [
-    re.compile(r'searchable\([^)]*prompt:\s*"((?:[^"\\]|\\.)*)"'),
-    re.compile(r'String\(\s*localized:\s*"((?:[^"\\]|\\.)*)"'),
+# verbatim in every locale. `Text(verbatim:)` never matches: the patterns
+# require the quote to open right after `(` (whitespace/newlines only), so a
+# `verbatim:` label breaks the match.
+_INITIALIZERS = (
+    "Text", "Button", "Label", "Toggle", "Picker", "Section", "Menu",
+    "Stepper", "TextField", "Link", "DatePicker", "LocalizedStringKey",
+    "LabeledContent", "GroupBox", "ProgressView", "DisclosureGroup",
+    "Gauge", "Tab", "ContentUnavailableView",
+)
+_MODIFIERS = (
+    "navigationTitle", "navigationSubtitle", "help", "confirmationDialog",
+    "alert", "accessibilityLabel", "badge",
+)
+# Whole-file scan: `\s*` spans newlines, so a first argument on its own line
+# (the multi-line call style) still matches. The literal itself cannot contain
+# a raw newline (Swift single-line strings), hence `[^"\\\n]`. A triple-quote
+# opener matches as an empty literal here and is skipped; the multiline
+# pattern below handles it.
+_SINGLE_LINE_PATTERNS = [
+    re.compile(
+        r'(?:\b(?:' + "|".join(_INITIALIZERS) + r')|\.(?:' + "|".join(_MODIFIERS) + r"))"
+        r'\(\s*"((?:[^"\\\n]|\\.)*)"'
+    ),
+    re.compile(r'searchable\([^)]*prompt:\s*"((?:[^"\\\n]|\\.)*)"'),
+    re.compile(r'String\(\s*localized:\s*"((?:[^"\\\n]|\\.)*)"'),
 ]
+# `Text("""…""")` and friends: capture the body, then rebuild the key with
+# Swift's multiline-literal semantics (strip the closing delimiter's
+# indentation; a trailing backslash joins lines without a newline).
+_MULTILINE_PATTERN = re.compile(
+    r'\b(?:' + "|".join(_INITIALIZERS) + r')\(\s*"""\n(.*?)"""', re.S
+)
 
 
 def check(path: str) -> list[str]:
@@ -78,6 +91,27 @@ def _key_present(literal: str, keys: set) -> bool:
     return False
 
 
+def _swift_multiline_key(body: str) -> str:
+    """Rebuild the catalog key a Swift triple-quoted literal produces.
+
+    The closing delimiter's indentation (the body's final line) is stripped
+    from every line; a line ending in ``\\`` continues onto the next with no
+    newline (the space *before* the backslash is preserved); other lines are
+    joined with a newline.
+    """
+    lines = body.split("\n")
+    indent = lines[-1]  # whitespace preceding the closing """
+    parts = []
+    for line in lines[:-1]:
+        stripped = line[len(indent):] if line.startswith(indent) else line.lstrip()
+        if stripped.endswith("\\"):
+            parts.append(stripped[:-1])
+        else:
+            parts.append(stripped + "\n")
+    key = "".join(parts)
+    return key[:-1] if key.endswith("\n") else key
+
+
 def check_code_references(keys: set) -> list[str]:
     problems = []
     for source_dir in SOURCE_DIRS:
@@ -85,19 +119,24 @@ def check_code_references(keys: set) -> list[str]:
         if not root.exists():
             continue
         for swift in sorted(root.rglob("*.swift")):
-            for lineno, line in enumerate(swift.read_text(encoding="utf-8").splitlines(), 1):
-                if "verbatim" in line:
-                    continue
-                for pattern in _LOCALIZED_PATTERNS:
-                    for match in pattern.finditer(line):
-                        literal = match.group(1)
-                        if not literal or literal.isspace() or literal.startswith("\\("):
-                            continue
-                        if not _key_present(literal, keys):
-                            problems.append(
-                                f"{swift}:{lineno}: '{literal}' referenced in code "
-                                f"but absent from every catalog"
-                            )
+            content = swift.read_text(encoding="utf-8")
+            found: list[tuple[int, str]] = []  # (offset, literal)
+            for pattern in _SINGLE_LINE_PATTERNS:
+                for match in pattern.finditer(content):
+                    literal = match.group(1)
+                    if not literal or literal.isspace() or literal.startswith("\\("):
+                        continue
+                    found.append((match.start(), literal))
+            for match in _MULTILINE_PATTERN.finditer(content):
+                found.append((match.start(), _swift_multiline_key(match.group(1))))
+            for offset, literal in found:
+                if not _key_present(literal, keys):
+                    lineno = content.count("\n", 0, offset) + 1
+                    label = literal if len(literal) <= 80 else literal[:77] + "..."
+                    problems.append(
+                        f"{swift}:{lineno}: '{label}' referenced in code "
+                        f"but absent from every catalog"
+                    )
     return problems
 
 
