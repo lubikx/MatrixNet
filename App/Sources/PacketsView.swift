@@ -279,15 +279,30 @@ struct PacketsView: View {
 
     @ToolbarContentBuilder
     private var toolbarContent: some ToolbarContent {
+        let actions = ToolbarActionDescriptorBuilder.packetActions(
+            isCapturing: capture.isCapturing,
+            showDomains: showDomains,
+            hasSelection: selectedPacket != nil,
+            hasPackets: rawPacketCount > 0
+        )
+        let captureAction = actions[0]
+        let domainAction = actions[1]
+        let followAction = actions[2]
+        let clearAction = actions[3]
+        let exportAction = actions[4]
+
         ToolbarItem(placement: .primaryAction) {
             Button {
                 capture.isCapturing ? capture.stopCapture() : capture.startCapture()
             } label: {
                 Label(
-                    capture.isCapturing ? "Stop" : "Start",
-                    systemImage: capture.isCapturing ? "stop.fill" : "play.fill"
+                    LocalizedStringKey(captureAction.labelKey),
+                    systemImage: captureAction.systemImage
                 )
             }
+            .help(Text(LocalizedStringKey(captureAction.helpKey)))
+            .accessibilityLabel(Text(LocalizedStringKey(captureAction.labelKey)))
+            .keyboardShortcut("r", modifiers: [.command])
             .tint(Theme.accent)
         }
         ToolbarItem(placement: .primaryAction) {
@@ -307,15 +322,19 @@ struct PacketsView: View {
         ToolbarItem(placement: .primaryAction) {
             Button { showDomains.toggle() } label: {
                 Label(
-                    showDomains ? LocalizedStringKey("Domains") : LocalizedStringKey("IPs"),
-                    systemImage: showDomains ? "globe" : "number"
+                    LocalizedStringKey(domainAction.labelKey),
+                    systemImage: domainAction.systemImage
                 )
             }
-            .help("Show domain names or IP addresses")
+            .help(Text(LocalizedStringKey(domainAction.helpKey)))
+            .accessibilityLabel(Text(LocalizedStringKey(domainAction.labelKey)))
         }
         ToolbarItem(placement: .primaryAction) {
-            Button { openFollowStream() } label: { Label("Follow Stream", systemImage: "text.alignleft") }
-                .help("Reassemble the selected packet's TCP conversation")
+            Button { openFollowStream() } label: {
+                Label(LocalizedStringKey(followAction.labelKey), systemImage: followAction.systemImage)
+            }
+                .help(Text(LocalizedStringKey(followAction.helpKey)))
+                .accessibilityLabel(Text(LocalizedStringKey(followAction.labelKey)))
                 .disabled(selectedPacket.map { !$0.protocolPath.contains("TCP") } ?? true)
         }
         ToolbarItem(placement: .primaryAction) {
@@ -327,8 +346,10 @@ struct PacketsView: View {
                 lastRawLastID = nil
                 displayedPackets = []
             } label: {
-                Label("Clear", systemImage: "trash")
+                Label(LocalizedStringKey(clearAction.labelKey), systemImage: clearAction.systemImage)
             }
+            .help(Text(LocalizedStringKey(clearAction.helpKey)))
+            .accessibilityLabel(Text(LocalizedStringKey(clearAction.labelKey)))
             .disabled(rawPacketCount == 0)
         }
         ToolbarItem(placement: .primaryAction) {
@@ -338,11 +359,12 @@ struct PacketsView: View {
                 Divider()
                 Button("Export All…") { exportPcap(lastSeconds: nil) }
             } label: {
-                Label("Export", systemImage: "square.and.arrow.up")
+                Label(LocalizedStringKey(exportAction.labelKey), systemImage: exportAction.systemImage)
             } primaryAction: {
                 exportPcap(lastSeconds: 60)
             }
-            .help("Save a pcapng — the flight recorder keeps recent packets in memory until you save.")
+            .help(Text(LocalizedStringKey(exportAction.helpKey)))
+            .accessibilityLabel(Text(LocalizedStringKey(exportAction.labelKey)))
             .disabled(rawPacketCount == 0)
         }
     }

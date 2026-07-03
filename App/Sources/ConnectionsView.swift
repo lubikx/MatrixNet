@@ -234,6 +234,12 @@ struct ConnectionsView: View {
 
     @ToolbarContentBuilder
     private var toolbarContent: some ToolbarContent {
+        let groupLabel = groupByApp ? LocalizedStringKey("By App") : LocalizedStringKey("All Flows")
+        let monitorLabel = model.isMonitoring ? LocalizedStringKey("Pause") : LocalizedStringKey("Monitor")
+        let domainLabel = showDomains ? LocalizedStringKey("Show IP addresses") : LocalizedStringKey("Show domains")
+        let domainImage = showDomains ? "number" : "globe"
+        let inspectorLabel = LocalizedStringKey("Toggle inspector")
+
         ToolbarItem(placement: .navigation) {
             if let app = drilledAppName {
                 Button {
@@ -254,36 +260,44 @@ struct ConnectionsView: View {
                 selection = nil
             } label: {
                 Label(
-                    groupByApp ? LocalizedStringKey("By App") : LocalizedStringKey("All Flows"),
+                    groupLabel,
                     systemImage: groupByApp ? "square.stack.3d.up.fill" : "list.bullet"
                 )
             }
             .help("Group connections by app, or show every flow")
+            .accessibilityLabel(Text(groupLabel))
         }
         ToolbarItem(placement: .primaryAction) {
             Button {
                 model.isMonitoring ? model.stop() : model.start()
             } label: {
                 Label(
-                    model.isMonitoring ? LocalizedStringKey("Pause") : LocalizedStringKey("Monitor"),
+                    monitorLabel,
                     systemImage: model.isMonitoring ? "pause.fill" : "play.fill"
                 )
             }
+            .help("Pause or resume passive monitoring")
+            .accessibilityLabel(Text(monitorLabel))
+            .keyboardShortcut("m", modifiers: [.command, .shift])
             .tint(Theme.accent)
         }
         ToolbarItem(placement: .primaryAction) {
             Button { showDomains.toggle() } label: {
                 Label(
-                    showDomains ? LocalizedStringKey("Domains") : LocalizedStringKey("IPs"),
-                    systemImage: showDomains ? "globe" : "number"
+                    domainLabel,
+                    systemImage: domainImage
                 )
             }
-            .help("Show domain names or IP addresses")
+            .help(Text(domainLabel))
+            .accessibilityLabel(Text(domainLabel))
         }
         ToolbarItem(placement: .primaryAction) {
             Button { showInspector.toggle() } label: {
-                Label("Inspector", systemImage: "sidebar.right")
+                Label(inspectorLabel, systemImage: "sidebar.right")
             }
+            .help(Text(inspectorLabel))
+            .accessibilityLabel(Text(inspectorLabel))
+            .keyboardShortcut("i", modifiers: [.command, .option])
         }
     }
 
