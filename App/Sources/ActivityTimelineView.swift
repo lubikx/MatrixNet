@@ -150,7 +150,10 @@ struct ActivityTimelineView: View {
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
-                        .frame(width: Self.axisLabelWidth, alignment: axisAlignment(index: index, count: timeline.hours.count))
+                        .frame(
+                            width: Self.axisLabelWidth,
+                            alignment: axisAlignment(index: index, count: timeline.hours.count)
+                        )
                         .position(
                             x: axisX(index: index, count: timeline.hours.count, width: proxy.size.width),
                             y: 8
@@ -160,7 +163,12 @@ struct ActivityTimelineView: View {
         }
     }
 
-    private func rowView(_ row: AppActivityRow, icons: [String: NSImage], maxBucket: UInt64, scale: ActivityTimelineScale) -> some View {
+    private func rowView(
+        _ row: AppActivityRow,
+        icons: [String: NSImage],
+        maxBucket: UInt64,
+        scale: ActivityTimelineScale
+    ) -> some View {
         HStack(spacing: 8) {
             iconView(row.app, icons: icons)
             Text(row.app)
@@ -194,7 +202,9 @@ struct ActivityTimelineView: View {
         if let image = icons[app] {
             Image(nsImage: image).resizable().frame(width: Self.iconSize, height: Self.iconSize)
         } else {
-            Image(systemName: "app.dashed").foregroundStyle(.secondary).frame(width: Self.iconSize, height: Self.iconSize)
+            Image(systemName: "app.dashed")
+                .foregroundStyle(.secondary)
+                .frame(width: Self.iconSize, height: Self.iconSize)
         }
     }
 

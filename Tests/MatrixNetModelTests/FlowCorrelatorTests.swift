@@ -209,30 +209,30 @@ struct FlowCorrelatorTests {
     @Test("the hostname table caps by rotating generations instead of growing forever")
     func hostnameCapRotatesGenerations() async throws {
         let correlator = FlowCorrelator(maxHostnames: 2)
-        let a = try #require(IPAddress("10.0.0.1"))
-        let b = try #require(IPAddress("10.0.0.2"))
-        let c = try #require(IPAddress("10.0.0.3"))
-        let e = try #require(IPAddress("10.0.0.5"))
+        let ipA = try #require(IPAddress("10.0.0.1"))
+        let ipB = try #require(IPAddress("10.0.0.2"))
+        let ipC = try #require(IPAddress("10.0.0.3"))
+        let ipE = try #require(IPAddress("10.0.0.5"))
 
-        await correlator.recordHostname("a.example", for: a)
-        await correlator.recordHostname("b.example", for: b)
+        await correlator.recordHostname("a.example", for: ipA)
+        await correlator.recordHostname("b.example", for: ipB)
         // Hitting the cap rotates: the full table stays readable...
-        await correlator.recordHostname("c.example", for: c)
-        #expect(await correlator.hostname(for: a) == "a.example")
-        #expect(await correlator.hostname(for: c) == "c.example")
+        await correlator.recordHostname("c.example", for: ipC)
+        #expect(await correlator.hostname(for: ipA) == "a.example")
+        #expect(await correlator.hostname(for: ipC) == "c.example")
         #expect(await correlator.allHostnames().count == 3)
 
         // ...and re-recording a live key never rotates or drops neighbours.
-        await correlator.recordHostname("c2.example", for: c)
-        #expect(await correlator.hostname(for: a) == "a.example")
-        #expect(await correlator.hostname(for: c) == "c2.example")
+        await correlator.recordHostname("c2.example", for: ipC)
+        #expect(await correlator.hostname(for: ipA) == "a.example")
+        #expect(await correlator.hostname(for: ipC) == "c2.example")
 
         // A second rotation finally forgets the oldest generation.
-        let d = try #require(IPAddress("10.0.0.4"))
-        await correlator.recordHostname("d.example", for: d)
-        await correlator.recordHostname("e.example", for: e)
-        #expect(await correlator.hostname(for: a) == nil)
-        #expect(await correlator.hostname(for: c) == "c2.example")
-        #expect(await correlator.hostname(for: e) == "e.example")
+        let ipD = try #require(IPAddress("10.0.0.4"))
+        await correlator.recordHostname("d.example", for: ipD)
+        await correlator.recordHostname("e.example", for: ipE)
+        #expect(await correlator.hostname(for: ipA) == nil)
+        #expect(await correlator.hostname(for: ipC) == "c2.example")
+        #expect(await correlator.hostname(for: ipE) == "e.example")
     }
 }

@@ -22,7 +22,7 @@ public actor FlowCorrelator {
     private var previousHostnamesByIP: [IPAddress: String] = [:]
     private let maxHostnames: Int
 
-    public init(maxHostnames: Int = 10_000) {
+    public init(maxHostnames: Int = 10000) {
         self.maxHostnames = maxHostnames
     }
 

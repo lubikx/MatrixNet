@@ -9,9 +9,10 @@ private enum FakeNStat {
     nonisolated(unsafe) static var createCalls = 0
     nonisolated(unsafe) static var destroyCalls = 0
 
-    static func makeMonitor() -> NetworkStatisticsMonitor {
-        NetworkStatisticsMonitor(
-            handle: dlopen(nil, RTLD_NOW)!,
+    static func makeMonitor() -> NetworkStatisticsMonitor? {
+        guard let handle = dlopen(nil, RTLD_NOW) else { return nil }
+        return NetworkStatisticsMonitor(
+            handle: handle,
             create: { _, _, _ in
                 FakeNStat.createCalls += 1
                 return OpaquePointer(bitPattern: 0xBADF00D)
@@ -30,11 +31,11 @@ private enum FakeNStat {
 @Suite("NetworkStatisticsMonitor", .serialized)
 struct NetworkStatisticsMonitorTests {
     @Test("a second start() without stop() is a no-op instead of leaking the first session")
-    func reentrantStartIsRejected() async {
+    func reentrantStartIsRejected() async throws {
         FakeNStat.createCalls = 0
         FakeNStat.destroyCalls = 0
 
-        let monitor = FakeNStat.makeMonitor()
+        let monitor = try #require(FakeNStat.makeMonitor())
         _ = monitor.start()
         let second = monitor.start()
         // stop() runs queue.sync, so both start setups have executed by now.

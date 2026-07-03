@@ -25,13 +25,13 @@ public final class DestinationBaselineStore {
     /// pairs stop persisting (fail-open: in-session detection still works).
     private let maxRecords: Int
 
-    public init(container: ModelContainer, maxRecords: Int = 20_000) {
+    public init(container: ModelContainer, maxRecords: Int = 20000) {
         self.container = container
         self.maxRecords = maxRecords
     }
 
     /// An in-memory store for tests and previews.
-    public static func inMemory(maxRecords: Int = 20_000) throws -> DestinationBaselineStore {
+    public static func inMemory(maxRecords: Int = 20000) throws -> DestinationBaselineStore {
         let config = ModelConfiguration(isStoredInMemoryOnly: true)
         let container = try ModelContainer(for: KnownDestinationRecord.self, configurations: config)
         return DestinationBaselineStore(container: container, maxRecords: maxRecords)

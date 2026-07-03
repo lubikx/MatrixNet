@@ -21,14 +21,14 @@ public final class FingerprintStore {
     /// already-stored pairs continue.
     private let maxRecords: Int
 
-    public init(container: ModelContainer, maxRecords: Int = 50_000) {
+    public init(container: ModelContainer, maxRecords: Int = 50000) {
         self.container = container
         self.maxRecords = maxRecords
     }
 
     /// In-memory store for tests/previews (a single-model in-memory container is
     /// collision-free, so this does not need the shared container).
-    public static func inMemory(maxRecords: Int = 50_000) throws -> FingerprintStore {
+    public static func inMemory(maxRecords: Int = 50000) throws -> FingerprintStore {
         let config = ModelConfiguration(isStoredInMemoryOnly: true)
         return try FingerprintStore(
             container: ModelContainer(for: AppFingerprintRecord.self, configurations: config),

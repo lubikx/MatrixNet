@@ -116,7 +116,7 @@ public final class NetworkStatisticsMonitor: ConnectionMonitoring, @unchecked Se
                 // while already running: proceeding would overwrite the live
                 // continuation (its consumer hangs forever), leak the old
                 // NStatManager undestroyed, and double up query timers.
-                guard let self, !self.isStopped, self.manager == nil else {
+                guard let self, !self.isStopped, manager == nil else {
                     continuation.finish()
                     return
                 }

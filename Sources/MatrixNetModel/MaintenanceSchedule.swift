@@ -13,7 +13,7 @@ public struct MaintenanceSchedule: Sendable, Equatable {
     /// (possibly rewound) time of the last attempt.
     private var lastAttempt: Date
 
-    public init(interval: TimeInterval = 86_400, retryDelay: TimeInterval = 3_600) {
+    public init(interval: TimeInterval = 86400, retryDelay: TimeInterval = 3600) {
         self.interval = interval
         self.retryDelay = retryDelay
         lastAttempt = .distantPast

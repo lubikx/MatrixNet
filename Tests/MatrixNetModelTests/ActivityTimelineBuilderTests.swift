@@ -154,6 +154,6 @@ struct ActivityTimelineScaleTests {
         let scale = ActivityTimelineScale.build(hours: [])
 
         #expect(scale.bucketUnit == .hour)
-        #expect(scale.guideIndexes == [])
+        #expect(scale.guideIndexes.isEmpty)
     }
 }

@@ -32,10 +32,13 @@ struct FingerprintStoreTests {
     @Test("stops inserting new fingerprints at the record cap but still bumps existing ones")
     func capsRowCount() throws {
         let store = try FingerprintStore.inMemory(maxRecords: 2)
-        try store.record(app: "A", ja4: "t13d1516h2_a", label: nil, transport: "tcp", at: Date(timeIntervalSince1970: 1))
-        try store.record(app: "A", ja4: "t13d1516h2_b", label: nil, transport: "tcp", at: Date(timeIntervalSince1970: 2))
-        try store.record(app: "B", ja4: "t13d1516h2_c", label: nil, transport: "tcp", at: Date(timeIntervalSince1970: 3)) // over cap
-        try store.record(app: "A", ja4: "t13d1516h2_a", label: nil, transport: "tcp", at: Date(timeIntervalSince1970: 4)) // existing
+        func record(app: String, ja4: String, at seconds: TimeInterval) throws {
+            try store.record(app: app, ja4: ja4, label: nil, transport: "tcp", at: Date(timeIntervalSince1970: seconds))
+        }
+        try record(app: "A", ja4: "t13d1516h2_a", at: 1)
+        try record(app: "A", ja4: "t13d1516h2_b", at: 2)
+        try record(app: "B", ja4: "t13d1516h2_c", at: 3) // over cap — skipped
+        try record(app: "A", ja4: "t13d1516h2_a", at: 4) // existing — still bumps
 
         let byApp = try store.load()
         #expect(byApp["B"] == nil)
