@@ -21,6 +21,7 @@ struct PacketsView: View {
     /// packets have arrived — the table only re-renders when there's something new.
     @State private var lastRawCount = -1
     @State private var lastRawLastID: UInt64?
+    @State private var rawPacketCount = 0
     @State private var search = ""
     @State private var quickFilter: PacketQuickFilter = .all
     @State private var followStream: FollowStreamData?
@@ -82,6 +83,7 @@ struct PacketsView: View {
                 if rawCount != lastRawCount || rawLastID != lastRawLastID {
                     lastRawCount = rawCount
                     lastRawLastID = rawLastID
+                    rawPacketCount = rawCount
                     displayedPackets = sortedPackets
                 }
                 try? await Task.sleep(for: .milliseconds(1000))
@@ -291,8 +293,16 @@ struct PacketsView: View {
                 .disabled(selectedPacket.map { !$0.protocolPath.contains("TCP") } ?? true)
         }
         ToolbarItem(placement: .primaryAction) {
-            Button { capture.clear() } label: { Label("Clear", systemImage: "trash") }
-                .disabled(displayedPackets.isEmpty)
+            Button {
+                capture.clear()
+                rawPacketCount = 0
+                lastRawCount = 0
+                lastRawLastID = nil
+                displayedPackets = []
+            } label: {
+                Label("Clear", systemImage: "trash")
+            }
+            .disabled(rawPacketCount == 0)
         }
         ToolbarItem(placement: .primaryAction) {
             Menu {
@@ -306,10 +316,7 @@ struct PacketsView: View {
                 exportPcap(lastSeconds: 60)
             }
             .help("Save a pcapng — the flight recorder keeps recent packets in memory until you save.")
-            // Read the throttled snapshot, not capture.packets: the toolbar is
-            // built during body evaluation, and observing the live buffer would
-            // re-render the whole view on every XPC batch (many times a second).
-            .disabled(displayedPackets.isEmpty)
+            .disabled(rawPacketCount == 0)
         }
     }
 
