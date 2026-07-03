@@ -14,6 +14,19 @@ struct MonitoringStatusSummaryTests {
         #expect(MonitoringStatusSummary.worstSeverity([]) == .ok)
     }
 
+    @Test("all healthy entries aggregate to ok")
+    func allHealthyEntriesAggregateToOk() {
+        let entries = MonitoringStatusSummary.build(
+            isMonitoring: true,
+            activeCount: 5,
+            helperReady: true,
+            isCapturing: true,
+            dnsLeakCount: 0
+        )
+
+        #expect(MonitoringStatusSummary.worstSeverity(entries) == .ok)
+    }
+
     @Test("paused passive monitor is informational")
     func pausedPassiveMonitorIsInfo() {
         let entries = MonitoringStatusSummary.build(

@@ -79,6 +79,9 @@ public enum MonitoringStatusSummary {
     }
 
     public static func worstSeverity(_ entries: [MonitoringStatusEntry]) -> MonitoringStatusSeverity {
-        entries.map(\.severity).max() ?? .ok
+        entries
+            .filter { $0.id != .activeConnections }
+            .map(\.severity)
+            .max() ?? .ok
     }
 }

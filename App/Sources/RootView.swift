@@ -98,6 +98,8 @@ private struct MonitorStatusBar: View {
             }
         }
         .accessibilityLabel("Status")
+        .accessibilityValue(accessibilityValue)
+        .accessibilityHint("Opens monitoring status details.")
     }
 
     private var compactStatus: some View {
@@ -140,6 +142,14 @@ private struct MonitorStatusBar: View {
             isCapturing: capture.isCapturing,
             dnsLeakCount: capture.dnsLeaks.count
         )
+    }
+
+    private var accessibilityValue: Text {
+        if model.isMonitoring {
+            Text("Monitoring, \(model.activeCount) active")
+        } else {
+            Text("Paused, \(model.activeCount) active")
+        }
     }
 }
 
