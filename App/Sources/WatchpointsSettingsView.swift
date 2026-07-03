@@ -30,8 +30,18 @@ struct WatchpointsSettings: View {
                 .frame(minHeight: 240, maxHeight: 460)
             }
             HStack {
-                Button {
-                    controller.rules.append(WatchpointsSettings.newRule())
+                Menu {
+                    Section {
+                        ForEach(WatchpointTemplate.allCases, id: \.rawValue) { template in
+                            Button {
+                                addRule(from: template)
+                            } label: {
+                                Text(verbatim: templateTitle(template))
+                            }
+                        }
+                    } header: {
+                        Text("Template")
+                    }
                 } label: {
                     Label("Add Watchpoint", systemImage: "plus")
                 }
@@ -46,17 +56,29 @@ struct WatchpointsSettings: View {
         controller.rules.removeAll { $0.id == rule.id }
     }
 
-    private static func newRule() -> Watchpoint {
-        Watchpoint(
-            id: UUID(),
-            name: String(localized: "New watchpoint"),
-            enabled: true,
-            appScope: nil,
-            trigger: .threatConnection,
-            action: .notify,
-            shortcutName: nil,
-            uploadThresholdMbPerMin: 10
-        )
+    private func addRule(from template: WatchpointTemplate) {
+        var rule = template.makeRule(id: UUID())
+        rule.name = localizedRuleName(for: template)
+        controller.rules.append(rule)
+    }
+
+    private func localizedRuleName(for template: WatchpointTemplate) -> String {
+        switch template {
+        case .custom: String(localized: "New watchpoint")
+        case .threatConnection, .torExit, .dnsLeak, .unsignedProcess, .highUpload:
+            templateTitle(template)
+        }
+    }
+
+    private func templateTitle(_ template: WatchpointTemplate) -> String {
+        switch template {
+        case .threatConnection: String(localized: "Threat connection")
+        case .torExit: String(localized: "Tor exit")
+        case .dnsLeak: String(localized: "DNS leak")
+        case .unsignedProcess: String(localized: "Unsigned process")
+        case .highUpload: String(localized: "High upload")
+        case .custom: String(localized: "Custom watchpoint")
+        }
     }
 }
 
