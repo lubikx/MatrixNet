@@ -145,6 +145,10 @@ struct UsageView: View {
             }
         }
         .sheet(item: $weeklyReport) { WeeklyReportView(report: $0) }
+        // Leaving "By App" drops the drill-down: carrying it over would silently
+        // scope the country/domain rankings to one app with nothing on screen
+        // saying so — the rankings must always mean "all traffic".
+        .onChange(of: dimension) { _, _ in selectedApp = nil }
         .task(id: choice) {
             while !Task.isCancelled {
                 rows = model.usageRows(for: period)
@@ -176,9 +180,9 @@ struct UsageView: View {
                 UsageAppRanking(items: UsageReport.byApp(rows), selectedApp: $selectedApp)
             }
         case .country:
-            UsageCountryRanking(items: UsageReport.byCountry(scoped(rows)))
+            UsageCountryRanking(items: UsageReport.byCountry(rows))
         case .domain:
-            UsageDomainRanking(items: UsageReport.byDomain(scoped(rows), app: selectedApp))
+            UsageDomainRanking(items: UsageReport.byDomain(rows, app: nil))
         }
     }
 
@@ -198,11 +202,5 @@ struct UsageView: View {
             UsageCountryRanking(items: UsageReport.byCountry(appRows))
             UsageDomainRanking(items: UsageReport.byDomain(appRows, app: app))
         }
-    }
-
-    /// When an app is selected, country/domain breakdowns scope to it.
-    private func scoped(_ rows: [UsageRow]) -> [UsageRow] {
-        guard let selectedApp else { return rows }
-        return rows.filter { $0.app == selectedApp }
     }
 }
