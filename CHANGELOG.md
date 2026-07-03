@@ -45,8 +45,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - CI now compiles the app, widget, and helper targets (previously only the
   Swift packages), lints the widget sources, and the localization guard also
   checks strings that begin with an interpolation.
-- Publishing a release automatically re-runs the three data-asset workflows,
-  removing the manual “re-attach signed assets” follow-up.
 
 ## [1.10.1] - 2026-07-03
 
