@@ -8,6 +8,40 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 > This project follows [Semantic Versioning](https://semver.org): **MAJOR** for
 > incompatible changes, **MINOR** for new features, **PATCH** for bug fixes.
 
+## [1.9.3] - 2026-07-03
+
+### Fixed
+- **The per-second route probe no longer runs on the main thread.** The tick
+  that keeps VPN/proxy state current performed a routing-socket lookup on the
+  main actor; a lost kernel reply could freeze the UI for the full receive
+  timeout, once a second. The probe now runs on a background queue and its
+  timeout dropped from 1 s to 250 ms.
+- **Watchpoint rule edits are no longer lost on quit.** Rule saves are
+  debounced 0.4 s; quitting within that window dropped the last edit. Pending
+  edits are now flushed on termination.
+- **Unsigned-process watchpoints catch short-lived processes.** Signature
+  verdicts are computed in the background, and the rule only checked
+  connections still active — a one-shot unsigned process was gone before its
+  verdict landed and never alerted. Verdicts are now re-checked for up to 30
+  seconds after the process's connections close.
+- **The proxy-geo DoH privacy footer is localized again.** The Settings footer
+  disclosing the encrypted-DNS country lookup was reworded in an earlier
+  release without updating the String Catalog, so it rendered in English in
+  every language.
+
+### Performance
+- Follow Stream no longer copies the payload of every buffered packet before
+  filtering to the selected flow; membership is decided from a header-only
+  parse first.
+- Captured packets resolve process names once per distinct PID per batch
+  instead of twice per packet, removing two main-thread syscalls per packet
+  at capture rates.
+
+### Changed
+- The localization CI check now also scans triple-quoted (multiline) literals,
+  multi-line call arguments, and `ContentUnavailableView` titles — the gap
+  that let the DoH footer regression ship.
+
 ## [1.9.2] - 2026-07-03
 
 ### Fixed

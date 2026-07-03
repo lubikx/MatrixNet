@@ -20,8 +20,8 @@ settings:
     DEVELOPMENT_TEAM: 4DUQGD879H
     SWIFT_VERSION: "6.0"
     SWIFT_STRICT_CONCURRENCY: complete
-    MARKETING_VERSION: "1.9.2"
-    CURRENT_PROJECT_VERSION: "58"
+    MARKETING_VERSION: "1.9.3"
+    CURRENT_PROJECT_VERSION: "59"
     ENABLE_HARDENED_RUNTIME: YES
     CODE_SIGN_STYLE: Manual
     CODE_SIGN_IDENTITY: "Developer ID Application"
@@ -83,8 +83,8 @@ targets:
     info:
       path: App/MatrixNet-Info.plist
       properties:
-        CFBundleShortVersionString: "1.9.2"
-        CFBundleVersion: "58"
+        CFBundleShortVersionString: "1.9.3"
+        CFBundleVersion: "59"
         LSMinimumSystemVersion: "26.0"
         CFBundleLocalizations: [en, zh-Hans, zh-Hant, ja, ko, fr, de, es]
         # Local-network (Bonjour) discovery — opt-in in the Local Network tab.
@@ -158,8 +158,8 @@ targets:
     info:
       path: Widget/MatrixNetWidget-Info.plist
       properties:
-        CFBundleShortVersionString: "1.9.2"
-        CFBundleVersion: "58"
+        CFBundleShortVersionString: "1.9.3"
+        CFBundleVersion: "59"
         CFBundleLocalizations: [en, zh-Hans, zh-Hant, ja, ko, fr, de, es]
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
