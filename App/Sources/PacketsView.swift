@@ -131,18 +131,15 @@ struct PacketsView: View {
     }
 
     private var waitingState: some View {
-        ContentUnavailableView {
-            Label(capture.isCapturing ? "Waiting for Packets" : "Capture Stopped", systemImage: "scope")
-        } description: {
-            Text(waitingDescription)
-        } actions: {
-            if !capture.isCapturing {
-                Button("Start") { capture.startCapture() }
-                    .buttonStyle(.borderedProminent).tint(Theme.accent)
-            }
-            Button("Reinstall Helper") { capture.reinstallHelper() }
+        CaptureSetupOnboardingView(
+            state: captureOnboardingState,
+            headingTitle: capture.isCapturing ? "Waiting for Packets" : "Capture Stopped",
+            headingIcon: "scope",
+            statusDescription: waitingDescription,
+            fallbackSecondaryAction: .reinstallHelper
+        ) { action in
+            performCaptureOnboardingAction(action)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private var pausedBanner: some View {
@@ -221,24 +218,29 @@ struct PacketsView: View {
     }
 
     private var enableState: some View {
-        ContentUnavailableView {
-            Label("Deep Packet Analysis", systemImage: "scope")
-        } description: {
-            Text(
-                """
-                Capture raw packets — each attributed to the app that sent it — and inspect them \
-                down to the byte. This installs a small privileged helper you approve once in \
-                System Settings.
-                """
-            )
-        } actions: {
-            Button("Enable Packet Capture") { capture.enableHelper() }
-                .buttonStyle(.borderedProminent)
-                .tint(Theme.accent)
-            if capture.helperState == .requiresApproval {
-                Text("Approve “MatrixNet” in System Settings → General → Login Items & Extensions, then press Start.")
-                    .font(.caption).foregroundStyle(.secondary)
-            }
+        CaptureSetupOnboardingView(state: captureOnboardingState) { action in
+            performCaptureOnboardingAction(action)
+        }
+    }
+
+    private var captureOnboardingState: CaptureOnboardingState {
+        CaptureOnboardingStateBuilder.build(
+            helper: capture.helperState.captureHelperAvailability,
+            isCapturing: capture.isCapturing,
+            hasError: capture.lastError != nil
+        )
+    }
+
+    private func performCaptureOnboardingAction(_ action: CaptureOnboardingAction) {
+        switch action {
+        case .enableHelper, .openSystemSettings:
+            capture.enableHelper()
+        case .startCapture:
+            capture.startCapture()
+        case .stopCapture:
+            capture.stopCapture()
+        case .reinstallHelper:
+            capture.reinstallHelper()
         }
     }
 
@@ -329,6 +331,118 @@ struct PacketsView: View {
         let records = PacketCaptureModel.pcapngRecords(for: selected)
         Task.detached(priority: .utility) {
             try? Data(PcapNGWriter.pcapng(records: records)).write(to: url)
+        }
+    }
+}
+
+private struct CaptureSetupOnboardingView: View {
+    let state: CaptureOnboardingState
+    var headingTitle: LocalizedStringKey = "Packet Capture Setup"
+    var headingIcon = "scope"
+    var statusDescription: LocalizedStringKey? = nil
+    var fallbackSecondaryAction: CaptureOnboardingAction? = nil
+    let perform: (CaptureOnboardingAction) -> Void
+
+    var body: some View {
+        let secondaryAction = state.secondaryAction ?? fallbackSecondaryAction
+
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .firstTextBaseline) {
+                Label(headingTitle, systemImage: headingIcon)
+                    .font(.title3.weight(.semibold))
+                Spacer()
+                Text("Step \(state.stepIndex) of \(state.stepCount)")
+                    .font(.caption)
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+            }
+
+            progress
+
+            if let statusDescription {
+                Text(statusDescription)
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            Text("MatrixNet uses a privileged helper only for packet capture. Monitoring works without it.")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            if state.primaryAction == .openSystemSettings {
+                Label("Approve MatrixNet in Login Items & Extensions, then return here.", systemImage: "gearshape")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            } else if state.isReady {
+                Label("Helper ready", systemImage: "checkmark.circle.fill")
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(Theme.accent)
+            }
+
+            HStack(spacing: 8) {
+                Button {
+                    perform(state.primaryAction)
+                } label: {
+                    Label(actionTitle(for: state.primaryAction), systemImage: actionIcon(for: state.primaryAction))
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(Theme.accent)
+
+                if let secondaryAction {
+                    Button {
+                        perform(secondaryAction)
+                    } label: {
+                        Label(actionTitle(for: secondaryAction), systemImage: actionIcon(for: secondaryAction))
+                    }
+                    .buttonStyle(.bordered)
+                }
+            }
+        }
+        .padding(24)
+        .frame(maxWidth: 560, alignment: .leading)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var progress: some View {
+        HStack(spacing: 6) {
+            ForEach(1 ... state.stepCount, id: \.self) { step in
+                Capsule()
+                    .fill(step <= state.stepIndex ? Theme.accent : Color.primary.opacity(0.14))
+                    .frame(width: step == state.stepIndex ? 28 : 16, height: 5)
+                    .accessibilityHidden(true)
+            }
+        }
+    }
+
+    private func actionTitle(for action: CaptureOnboardingAction) -> LocalizedStringKey {
+        switch action {
+        case .enableHelper: "Install helper"
+        case .openSystemSettings: "Approve in System Settings"
+        case .startCapture: "Start capture"
+        case .stopCapture: "Stop capture"
+        case .reinstallHelper: "Reinstall helper"
+        }
+    }
+
+    private func actionIcon(for action: CaptureOnboardingAction) -> String {
+        switch action {
+        case .enableHelper: "puzzlepiece.extension"
+        case .openSystemSettings: "gearshape"
+        case .startCapture: "play.fill"
+        case .stopCapture: "stop.fill"
+        case .reinstallHelper: "arrow.clockwise"
+        }
+    }
+}
+
+private extension PacketCaptureModel.HelperState {
+    var captureHelperAvailability: CaptureHelperAvailability {
+        switch self {
+        case .notRegistered: .notRegistered
+        case .requiresApproval: .requiresApproval
+        case .enabled: .enabled
         }
     }
 }
