@@ -88,6 +88,11 @@ public final class AppModel {
     /// resolveProxyCountries on each ~1s tick, spawning a Task per tick for as
     /// long as the connection lived. Same pattern as AppIconResolver.cache.
     private var proxyCountryByHost: [String: String?] = [:]
+    /// Hosts with a DoH resolution currently in flight. The negative cache above
+    /// only guards *resolved* hosts — a lookup can outlive several ~1s ticks
+    /// (DoH timeout is 5s), and without this each tick re-spawned a concurrent
+    /// resolution for the same host.
+    private var proxyCountryInFlight: Set<String> = []
 
     private var monitor: NetworkStatisticsMonitor?
     /// Shared with the packet pipeline so captured packets are attributed to the
@@ -524,7 +529,9 @@ extension AppModel {
                 at: now
             )
         }
-        fingerprintsByApp = (try? fingerprintStore.load()) ?? fingerprintsByApp
+        if let loaded = try? fingerprintStore.load(), loaded != fingerprintsByApp {
+            fingerprintsByApp = loaded
+        }
     }
 }
 
@@ -538,7 +545,11 @@ extension AppModel {
         for item in snapshot {
             map["\(item.app)\u{1F}\(item.address.description)"] = item.quality
         }
-        qualityByKey = map
+        // Same diff-gating as publish(): the snapshot is cumulative and this
+        // runs every tick while capturing, so an ungated assignment would
+        // invalidate any inspector reading it once a second even when nothing
+        // changed (@Observable does not compare on assignment).
+        if qualityByKey != map { qualityByKey = map }
     }
 
     /// The measured network quality for a connection's (app, destination), if any
@@ -637,10 +648,12 @@ extension AppModel {
         let hosts = Set(connections.compactMap { connection -> String? in
             guard ProxyInfo.routesThroughProxy(connection.fiveTuple.destination),
                   let host = connection.remoteHostname,
-                  proxyCountryByHost.index(forKey: host) == nil else { return nil }
+                  proxyCountryByHost.index(forKey: host) == nil,
+                  !proxyCountryInFlight.contains(host) else { return nil }
             return host
         })
         guard !hosts.isEmpty else { return }
+        proxyCountryInFlight.formUnion(hosts)
         Task { [weak self, proxyGeo] in
             for host in hosts {
                 let code = await proxyGeo.country(forProxiedDomain: host)
@@ -648,6 +661,7 @@ extension AppModel {
                 // [String: String?] removes the key instead of storing the
                 // negative result.
                 self?.proxyCountryByHost.updateValue(code, forKey: host)
+                self?.proxyCountryInFlight.remove(host)
             }
         }
     }
