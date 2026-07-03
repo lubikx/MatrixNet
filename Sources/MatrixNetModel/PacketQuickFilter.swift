@@ -7,7 +7,7 @@ public enum PacketQuickFilter: String, CaseIterable, Sendable, Equatable {
     case tcp
     case udp
 
-    public func matches(protocolPath: [String], summary: String, processName: String) -> Bool {
+    public func matches(protocolPath: [String], summary: String, processName _: String) -> Bool {
         switch self {
         case .all:
             return true

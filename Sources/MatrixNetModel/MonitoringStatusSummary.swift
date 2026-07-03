@@ -74,7 +74,7 @@ public enum MonitoringStatusSummary {
                 severity: .info,
                 isActive: activeCount > 0,
                 count: activeCount
-            ),
+            )
         ]
     }
 

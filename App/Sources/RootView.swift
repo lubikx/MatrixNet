@@ -107,7 +107,10 @@ private struct MonitorStatusBar: View {
             Circle()
                 .fill(compactDotColor)
                 .frame(width: 8, height: 8)
-                .shadow(color: compactDotColor.opacity(model.isMonitoring || !capture.dnsLeaks.isEmpty ? 0.55 : 0), radius: 4)
+                .shadow(
+                    color: compactDotColor.opacity(model.isMonitoring || !capture.dnsLeaks.isEmpty ? 0.55 : 0),
+                    radius: 4
+                )
             Text(model.isMonitoring ? LocalizedStringKey("Monitoring") : LocalizedStringKey("Paused"))
                 .font(.caption)
                 .foregroundStyle(.secondary)

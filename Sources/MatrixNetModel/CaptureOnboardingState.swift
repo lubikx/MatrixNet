@@ -43,7 +43,7 @@ public enum CaptureOnboardingStateBuilder {
         isCapturing: Bool,
         hasError: Bool
     ) -> CaptureOnboardingState {
-        let base: CaptureOnboardingState = switch helper {
+        let base = switch helper {
         case .notRegistered:
             CaptureOnboardingState(
                 stepIndex: 1,

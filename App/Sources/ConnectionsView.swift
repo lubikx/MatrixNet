@@ -154,6 +154,7 @@ struct ConnectionsView: View {
         }
     }
 
+    // swiftlint:disable:next function_body_length
     private func table(_ rows: [Connection]) -> some View {
         Table(
             of: Connection.self,
@@ -328,7 +329,6 @@ struct ConnectionsView: View {
         }
     }
 
-    @ViewBuilder
     private func appGroupContextMenu(_ group: AppConnectionGroup) -> some View {
         Section("Connection Actions") {
             Button {
@@ -377,45 +377,6 @@ struct ConnectionsView: View {
         }
     }
 
-    /// The Remote column's cell: threat marker, country flag, selectable
-    /// host:port, and a proxy-route hint.
-    private struct RemoteCell: View {
-        let connection: Connection
-        let label: String
-
-        var body: some View {
-            HStack(spacing: 5) {
-                if Threat.isThreat(connection.fiveTuple.destination.address) {
-                    Image(systemName: "exclamationmark.triangle.fill")
-                        .font(.caption2)
-                        .foregroundStyle(Theme.danger)
-                        .help("On a public threat-intelligence blocklist (IPsum).")
-                }
-                if Threat.isTorExit(connection.fiveTuple.destination.address) {
-                    Image(systemName: "point.3.filled.connected.trianglepath.dotted")
-                        .font(.caption2)
-                        .foregroundStyle(Theme.advisory)
-                        .help("This remote address is a known Tor exit node.")
-                }
-                if let flag = GeoIP.flag(for: connection.fiveTuple.destination.address) {
-                    Text(flag)
-                }
-                Text(label)
-                    .font(Theme.mono(11))
-                    .textSelection(.enabled)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                if ProxyInfo.routesThroughProxy(connection.fiveTuple.destination) {
-                    Image(systemName: "arrow.triangle.branch")
-                        .font(.caption2)
-                        .foregroundStyle(Theme.advisory)
-                        .help("Routed through a proxy or system tunnel.")
-                }
-            }
-            .help(label)
-        }
-    }
-
     private func remoteLabel(_ connection: Connection) -> String {
         let endpoint = connection.fiveTuple.destination
         let host = AddressDisplay.host(
@@ -433,6 +394,45 @@ struct ConnectionsView: View {
         if let asn = ASN.info(for: connection.fiveTuple.destination.address),
            asn.organization.lowercased().contains(needle) { return true }
         return false
+    }
+}
+
+/// The Remote column's cell: threat marker, country flag, selectable host:port,
+/// and a proxy-route hint.
+private struct RemoteCell: View {
+    let connection: Connection
+    let label: String
+
+    var body: some View {
+        HStack(spacing: 5) {
+            if Threat.isThreat(connection.fiveTuple.destination.address) {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .font(.caption2)
+                    .foregroundStyle(Theme.danger)
+                    .help("On a public threat-intelligence blocklist (IPsum).")
+            }
+            if Threat.isTorExit(connection.fiveTuple.destination.address) {
+                Image(systemName: "point.3.filled.connected.trianglepath.dotted")
+                    .font(.caption2)
+                    .foregroundStyle(Theme.advisory)
+                    .help("This remote address is a known Tor exit node.")
+            }
+            if let flag = GeoIP.flag(for: connection.fiveTuple.destination.address) {
+                Text(flag)
+            }
+            Text(label)
+                .font(Theme.mono(11))
+                .textSelection(.enabled)
+                .lineLimit(1)
+                .truncationMode(.middle)
+            if ProxyInfo.routesThroughProxy(connection.fiveTuple.destination) {
+                Image(systemName: "arrow.triangle.branch")
+                    .font(.caption2)
+                    .foregroundStyle(Theme.advisory)
+                    .help("Routed through a proxy or system tunnel.")
+            }
+        }
+        .help(label)
     }
 }
 
