@@ -36,7 +36,7 @@ struct WatchpointsSettings: View {
                             Button {
                                 addRule(from: template)
                             } label: {
-                                Text(verbatim: templateTitle(template))
+                                Text(templateMenuLabel(template))
                             }
                         }
                     } header: {
@@ -67,6 +67,17 @@ struct WatchpointsSettings: View {
         case .custom: String(localized: "New watchpoint")
         case .threatConnection, .torExit, .dnsLeak, .unsignedProcess, .highUpload:
             templateTitle(template)
+        }
+    }
+
+    private func templateMenuLabel(_ template: WatchpointTemplate) -> LocalizedStringKey {
+        switch template {
+        case .threatConnection: "Threat connection"
+        case .torExit: "Tor exit"
+        case .dnsLeak: "DNS leak"
+        case .unsignedProcess: "Unsigned process"
+        case .highUpload: "High upload"
+        case .custom: "Custom watchpoint"
         }
     }
 
