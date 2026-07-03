@@ -47,10 +47,10 @@ final class PacketCaptureModel: NSObject, CaptureClient, @unchecked Sendable {
     private(set) var packets: [PacketRow] = []
 
     /// Apps currently observed leaking cleartext DNS past the system tunnel,
-    /// keyed by app name (most-recent wins). Populated only while capturing;
-    /// cleared when capture ends.
+    /// keyed by app + destination + interface (most-recent wins). Populated
+    /// only while capturing; cleared when capture ends.
     private(set) var dnsLeaks: [DNSLeakEvent] = []
-    private var dnsLeakByApp: [String: DNSLeakEvent] = [:]
+    private var dnsLeakByID: [String: DNSLeakEvent] = [:]
     private let dnsLeakNotifier = DNSLeakNotifier()
 
     /// The connection aggregator captured packets are attributed to (set at
@@ -184,7 +184,7 @@ final class PacketCaptureModel: NSObject, CaptureClient, @unchecked Sendable {
     /// helper connection dies mid-capture).
     private func endAttributionSession() {
         dnsLeaks.removeAll()
-        dnsLeakByApp.removeAll()
+        dnsLeakByID.removeAll()
         // The app-traffic source flips back to NStat totals here; drop the
         // upload baselines so a high-upload watchpoint doesn't trip on the jump.
         watchpoints?.resetUploadBaseline()
@@ -340,15 +340,18 @@ final class PacketCaptureModel: NSObject, CaptureClient, @unchecked Sendable {
             guard DNSLeakDetector.isLeak(observation, systemTunneled: true) else { continue }
             let event = DNSLeakEvent(
                 app: processName,
-                destination: tuple.destination.address.description,
+                destination: "\(tuple.destination.address):\(tuple.destination.port)",
                 interfaceName: row.packet.interfaceName,
                 lastSeen: Date(timeIntervalSince1970: row.packet.timestamp)
             )
-            dnsLeakByApp[processName] = event
+            dnsLeakByID[event.id] = event
             dnsLeakNotifier.notify(event, enabled: enabled)
             watchpoints?.handle(app: processName, trigger: .dnsLeak, detail: event.destination)
         }
-        let merged = dnsLeakByApp.values.sorted { $0.app < $1.app }
+        let merged = dnsLeakByID.values.sorted { lhs, rhs in
+            if lhs.lastSeen != rhs.lastSeen { return lhs.lastSeen > rhs.lastSeen }
+            return lhs.id < rhs.id
+        }
         if merged != dnsLeaks { dnsLeaks = merged }
     }
 

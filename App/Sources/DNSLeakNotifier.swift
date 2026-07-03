@@ -6,13 +6,17 @@ import UserNotifications
 /// interface while the system routes through a tunnel.
 struct DNSLeakEvent: Identifiable, Equatable {
     var id: String {
-        app
+        evidence.id
     }
 
     let app: String
     let destination: String
     let interfaceName: String
     let lastSeen: Date
+
+    var evidence: DNSLeakEvidence {
+        DNSLeakEvidence(app: app, destination: destination, interfaceName: interfaceName, lastSeen: lastSeen)
+    }
 }
 
 /// Posts a system notification when a DNS leak is observed. Advisory only —

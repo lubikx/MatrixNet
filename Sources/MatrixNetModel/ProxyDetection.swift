@@ -50,7 +50,7 @@ public enum TunnelProcess {
     /// Lowercased substrings that mark a tunnel/VPN/proxy engine. Conservative
     /// enough to avoid matching ordinary apps.
     static let keywords: [String] = [
-        "tunnelprovider", "packettunnel", "networkextension",
+        "tunnelprovider", "packettunnel", "networkextension", "network-extension",
         "vpn", "wireguard", "tailscale", "openvpn",
         "loon", "surge", "clash", "mihomo", "sing-box",
         "shadowrocket", "quantumult", "v2ray", "tun2socks"

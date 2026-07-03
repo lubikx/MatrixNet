@@ -25,6 +25,7 @@ struct PacketsView: View {
     @State private var rawPacketCount = 0
     @State private var search = ""
     @State private var quickFilter: PacketQuickFilter = .all
+    @State private var dismissedDNSLeakIDs: Set<String> = []
     @State private var followStream: FollowStreamData?
     @State private var sortOrder = [KeyPathComparator(\PacketRow.timestamp, order: .forward)]
     @State private var columns = TableColumnCustomization<PacketRow>()
@@ -51,6 +52,10 @@ struct PacketsView: View {
         }
         let base = search.isEmpty ? quickFiltered : quickFiltered.filter { matches($0, search) }
         return base.sorted(using: sortOrder)
+    }
+
+    private var hasActivePacketFilter: Bool {
+        quickFilter != .all || !search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     /// Matches a packet against the filter by process, protocol, or summary
@@ -127,14 +132,19 @@ struct PacketsView: View {
                 if let error = capture.lastError {
                     captureBanner(error)
                 }
-                if !capture.dnsLeaks.isEmpty {
-                    dnsLeakBanner(capture.dnsLeaks)
+                let visibleDNSLeaks = capture.dnsLeaks.filter { !dismissedDNSLeakIDs.contains($0.id) }
+                if !visibleDNSLeaks.isEmpty {
+                    dnsLeakBanner(visibleDNSLeaks)
                 }
                 if selection != nil {
                     pausedBanner
                 }
                 if displayedPackets.isEmpty {
-                    waitingState
+                    if hasActivePacketFilter {
+                        filteredEmptyState
+                    } else {
+                        waitingState
+                    }
                 } else {
                     packetList
                 }
@@ -169,10 +179,36 @@ struct PacketsView: View {
             headingTitle: capture.isCapturing ? "Waiting for Packets" : "Capture Stopped",
             headingIcon: "scope",
             statusDescription: waitingDescription,
-            fallbackSecondaryAction: .reinstallHelper
+            fallbackSecondaryAction: .reinstallHelper,
+            showsSetupProgress: false
         ) { action in
             performCaptureOnboardingAction(action)
         }
+    }
+
+    private var filteredEmptyState: some View {
+        VStack(spacing: 12) {
+            Image(systemName: "line.3.horizontal.decrease.circle")
+                .font(.system(size: 34))
+                .foregroundStyle(.secondary)
+            Text("No matching packets")
+                .font(.title3.weight(.semibold))
+            Text("The current search or protocol filter hides all captured packets.")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+            Button {
+                quickFilter = .all
+                search = ""
+                selection = nil
+                displayedPackets = sortedPackets
+            } label: {
+                Label("Clear filters", systemImage: "xmark.circle")
+            }
+            .buttonStyle(.bordered)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .padding(24)
     }
 
     private var pausedBanner: some View {
@@ -202,18 +238,66 @@ struct PacketsView: View {
 
     /// Warns when cleartext DNS is escaping the system's VPN/proxy tunnel — a
     /// privacy hole even while everything else is tunnelled.
+    @ViewBuilder
     private func dnsLeakBanner(_ leaks: [DNSLeakEvent]) -> some View {
-        let apps = leaks.map(\.app).joined(separator: ", ")
-        return HStack(spacing: 8) {
-            Image(systemName: "drop.triangle.fill").foregroundStyle(Theme.danger)
-            VStack(alignment: .leading, spacing: 1) {
-                Text("DNS leaking past the VPN tunnel").font(.caption.weight(.medium))
-                Text(verbatim: apps).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+        if let summary = DNSLeakBannerSummary.build(from: leaks.map(\.evidence)) {
+            let evidence = summary.primary
+            let appName = evidence.app.isEmpty ? String(localized: "Unknown") : evidence.app
+            let evidenceText = String(
+                localized: "\(appName) sent DNS to \(evidence.destination) via \(evidence.interfaceName)."
+            )
+            HStack(alignment: .center, spacing: 10) {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .foregroundStyle(Theme.danger)
+                    .frame(width: 18)
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 6) {
+                        Text("DNS leak detected")
+                            .font(.caption.weight(.semibold))
+                            .lineLimit(1)
+                        if summary.extraCount > 0 {
+                            Text(verbatim: "+\(summary.extraCount)")
+                                .font(.caption2.weight(.medium))
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                        }
+                    }
+                    Text(verbatim: evidenceText)
+                        .font(.caption2)
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                    Text("Route this app's DNS through the VPN/proxy, or disable DNS leak alerts in Settings.")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                }
+                .layoutPriority(1)
+                Spacer(minLength: 8)
+                Button {
+                    quickFilter = .dns
+                    search = summary.packetSearchQuery
+                    selection = nil
+                    displayedPackets = sortedPackets
+                } label: {
+                    Label("Show packets", systemImage: "line.3.horizontal.decrease.circle")
+                }
+                .controlSize(.small)
+                .help("Filter the packet list to this DNS flow.")
+                Button {
+                    dismissedDNSLeakIDs.formUnion(leaks.map(\.id))
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(.secondary)
+                .help("Hide this warning")
             }
-            Spacer()
+            .padding(.horizontal, 10)
+            .padding(.vertical, 7)
+            .background(Theme.danger.opacity(0.12))
         }
-        .padding(8)
-        .background(Theme.danger.opacity(0.12))
     }
 
     private var packetList: some View {

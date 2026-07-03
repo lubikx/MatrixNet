@@ -8,6 +8,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 > This project follows [Semantic Versioning](https://semver.org): **MAJOR** for
 > incompatible changes, **MINOR** for new features, **PATCH** for bug fixes.
 
+## [1.10.1] - 2026-07-03
+
+### Fixed
+- **DNS leak warnings now show usable evidence and controls.** The Packets view
+  shows the DNS target and interface, lets the warning be hidden, and filters by
+  the DNS destination itself so “Show packets” does not fail when the packet
+  process name is missing or truncated.
+- **AdGuard network-extension DNS traffic is no longer reported as a leak.**
+  Tunnel/provider process detection now recognises the hyphenated
+  `network-extension` process name form.
+- **Usage timelines are easier to read.** The Timeline mode now uses a heatmap
+  legend, explicit App/Total columns, short date ticks that fit in localized UI,
+  and a clear empty-filter state.
+- **Packet capture waiting copy no longer shows setup-step progress.** The
+  “Step 3 of 3” indicator is kept for helper setup only, not for the normal
+  “waiting for packets” state while capture is running.
+
 ## [1.10.0] - 2026-07-03
 
 ### Added

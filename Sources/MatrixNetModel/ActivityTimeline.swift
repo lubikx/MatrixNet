@@ -25,6 +25,39 @@ public struct ActivityTimeline: Sendable, Equatable {
     }
 }
 
+/// Presentation metadata for rendering a timeline with explicit time semantics.
+public struct ActivityTimelineScale: Sendable, Equatable {
+    public enum BucketUnit: Sendable, Equatable {
+        case hour
+        case day
+    }
+
+    public let bucketUnit: BucketUnit
+    public let guideIndexes: [Int]
+
+    public static func build(hours: [Date]) -> ActivityTimelineScale {
+        let unit = bucketUnit(for: hours)
+        let guides = guideIndexes(forBucketCount: hours.count)
+        return ActivityTimelineScale(bucketUnit: unit, guideIndexes: guides)
+    }
+
+    private static func bucketUnit(for hours: [Date]) -> BucketUnit {
+        guard hours.count > 1 else { return .hour }
+        let step = hours[1].timeIntervalSince(hours[0])
+        return step >= 20 * 3600 ? .day : .hour
+    }
+
+    private static func guideIndexes(forBucketCount count: Int) -> [Int] {
+        guard count > 0 else { return [] }
+        let candidates = [0, count / 2, count - 1]
+        return candidates.reduce(into: []) { result, index in
+            if result.last != index {
+                result.append(index)
+            }
+        }
+    }
+}
+
 /// Builds an `ActivityTimeline` from hourly usage rows and an explicit bucket
 /// scale. Pure: the caller supplies `hours` (the bucket start dates, ascending
 /// with a uniform step), so the same builder serves hourly (Today) and daily

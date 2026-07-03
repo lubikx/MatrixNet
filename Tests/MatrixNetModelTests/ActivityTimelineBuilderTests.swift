@@ -118,3 +118,42 @@ struct ActivityTimelineBuilderTests {
         #expect(timeline.rows.map(\.app) == ["Apple", "Zebra"])
     }
 }
+
+@Suite("ActivityTimelineScale")
+struct ActivityTimelineScaleTests {
+    private let h0 = Date(timeIntervalSince1970: 0)
+
+    @Test("hourly timelines expose start, midpoint, and end guide marks")
+    func hourlyGuides() {
+        let hours = (0 ..< 24).map { h0.addingTimeInterval(Double($0) * 3600) }
+        let scale = ActivityTimelineScale.build(hours: hours)
+
+        #expect(scale.bucketUnit == .hour)
+        #expect(scale.guideIndexes == [0, 12, 23])
+    }
+
+    @Test("daily timelines expose start, midpoint, and end guide marks")
+    func dailyGuides() {
+        let days = (0 ..< 7).map { h0.addingTimeInterval(Double($0) * 86400) }
+        let scale = ActivityTimelineScale.build(hours: days)
+
+        #expect(scale.bucketUnit == .day)
+        #expect(scale.guideIndexes == [0, 3, 6])
+    }
+
+    @Test("short timelines do not duplicate guide marks")
+    func shortGuides() {
+        let scale = ActivityTimelineScale.build(hours: [h0, h0.addingTimeInterval(3600)])
+
+        #expect(scale.bucketUnit == .hour)
+        #expect(scale.guideIndexes == [0, 1])
+    }
+
+    @Test("empty timelines have no guide marks")
+    func emptyGuides() {
+        let scale = ActivityTimelineScale.build(hours: [])
+
+        #expect(scale.bucketUnit == .hour)
+        #expect(scale.guideIndexes == [])
+    }
+}

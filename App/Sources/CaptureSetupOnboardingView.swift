@@ -7,6 +7,7 @@ struct CaptureSetupOnboardingView: View {
     var headingIcon = "scope"
     var statusDescription: LocalizedStringKey?
     var fallbackSecondaryAction: CaptureOnboardingAction?
+    var showsSetupProgress = true
     let perform: (CaptureOnboardingAction) -> Void
 
     var body: some View {
@@ -17,13 +18,17 @@ struct CaptureSetupOnboardingView: View {
                 Label(headingTitle, systemImage: headingIcon)
                     .font(.title3.weight(.semibold))
                 Spacer()
-                Text("Step \(state.stepIndex) of \(state.stepCount)")
-                    .font(.caption)
-                    .monospacedDigit()
-                    .foregroundStyle(.secondary)
+                if showsSetupProgress {
+                    Text("Step \(state.stepIndex) of \(state.stepCount)")
+                        .font(.caption)
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                }
             }
 
-            progress
+            if showsSetupProgress {
+                progress
+            }
 
             if let statusDescription {
                 Text(statusDescription)

@@ -38,6 +38,7 @@ struct ProxyDetectionTests {
         "LoonTunnelProvider",
         "com.example.PacketTunnel",
         "WireGuardNetworkExtension",
+        "com.adguard.mac.adguard.network-extension",
         "Surge",
         "ClashX Pro"
     ])
