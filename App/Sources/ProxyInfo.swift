@@ -72,15 +72,24 @@ enum ProxyInfo {
         )
     }
 
-    /// Whether the system's default route egresses through a tunnel interface
-    /// (utun/ipsec/ppp/tun/tap) — i.e. a TUN-mode VPN/proxy like Loon is carrying
-    /// all internet-bound traffic, even though no system HTTP/SOCKS proxy is set.
+    /// Whether internet-bound traffic egresses through a tunnel interface
+    /// (utun/ipsec/ppp/tun/tap) — i.e. a TUN-mode VPN/proxy is carrying it, even
+    /// though no system HTTP/SOCKS proxy is set.
+    ///
+    /// Checks two signals: the global default route's `PrimaryInterface` (an
+    /// NE-style full tunnel like Loop/Surge sets this to `utunN`), and a
+    /// `route get` to a public address (a manual split-default tool installs
+    /// `0.0.0.0/1` over `utun` without touching the default route, so only the
+    /// route lookup sees it). Either being a tunnel means we're tunnelled.
     private static func defaultRouteIsTunnel() -> Bool {
+        if let egress = RouteResolver.egressInterface(forIPv4: "1.1.1.1"),
+           NetworkInterfaceClass.isTunnel(egress) {
+            return true
+        }
         guard let store = SCDynamicStoreCreate(nil, "com.matrixreligio.matrixnet" as CFString, nil, nil),
               let global = SCDynamicStoreCopyValue(store, "State:/Network/Global/IPv4" as CFString) as? [String: Any],
               let primary = global["PrimaryInterface"] as? String else { return false }
-        let tunnelPrefixes = ["utun", "ipsec", "ppp", "tun", "tap"]
-        return tunnelPrefixes.contains { primary.hasPrefix($0) }
+        return NetworkInterfaceClass.isTunnel(primary)
     }
 
     /// Reads the HTTP/HTTPS/SOCKS proxies from the system network settings,

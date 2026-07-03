@@ -88,7 +88,7 @@ struct LANView: View {
                     .frame(width: 28)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(verbatim: device.name).font(.body.weight(.medium))
-                    Text(device.services.map(\.label).joined(separator: " · "))
+                    Text(verbatim: serviceSummary(device))
                         .font(.caption).foregroundStyle(.secondary)
                         .lineLimit(1).truncationMode(.tail)
                 }
@@ -96,6 +96,14 @@ struct LANView: View {
             }
             .padding(.vertical, 2)
         }
+    }
+
+    /// Localises each service's label (translatable ones have catalog entries;
+    /// proper names like "AirPlay" fall through to the key) and joins them.
+    private func serviceSummary(_ device: LANDevice) -> String {
+        device.services
+            .map { NSLocalizedString($0.label, comment: "Bonjour service label") }
+            .joined(separator: " · ")
     }
 
     private func icon(for category: LANServiceCategory) -> String {

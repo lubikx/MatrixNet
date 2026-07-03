@@ -12,7 +12,9 @@ final class WatchpointNotifier {
         requestAuthorizationIfNeeded()
         let content = UNMutableNotificationContent()
         content.title = title(for: firing.trigger)
-        content.body = String(localized: "\(firing.app): \(firing.detail)")
+        // The app + detail are already-localized/verbatim values; a bare "app:
+        // detail" needs no catalog key (and a `%@: %@` key would be a phantom).
+        content.body = "\(firing.app): \(firing.detail)"
         content.sound = .default
         let request = UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil)
         UNUserNotificationCenter.current().add(request)

@@ -8,15 +8,19 @@ import Observation
 @MainActor
 @Observable
 final class WatchpointController {
-    /// The editable rule list. Mutating it persists immediately.
+    /// The editable rule list. Mutating it schedules a debounced save, so
+    /// typing in a rule's name/shortcut field doesn't encode+write the whole
+    /// list on every keystroke.
     var rules: [Watchpoint] {
-        didSet { WatchpointStore.save(rules) }
+        didSet { scheduleSave() }
     }
 
     @ObservationIgnored private var engine = WatchpointEngine()
     @ObservationIgnored private let notifier = WatchpointNotifier()
-    /// Last-seen cumulative upload bytes per app, for the high-upload rate.
-    @ObservationIgnored private var lastUploadBytes: [String: (bytes: UInt64, at: Date)] = [:]
+    @ObservationIgnored private var saveTask: Task<Void, Never>?
+    /// Smooths per-app upload rate over a window so a one-second burst isn't
+    /// extrapolated ×60 into a false high-upload alert.
+    @ObservationIgnored private var uploadRate = UploadRateWindow(windowSeconds: 30)
 
     /// Saves the last minute of capture to a file; set by the app so the
     /// controller need not know about the capture model. Returns the URL saved.
@@ -26,6 +30,19 @@ final class WatchpointController {
 
     init() {
         rules = WatchpointStore.load()
+    }
+
+    /// Coalesces rapid rule edits into a single persistence write ~0.4 s after
+    /// the last change.
+    private func scheduleSave() {
+        saveTask?.cancel()
+        let snapshot = rules
+        saveTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(400))
+            guard !Task.isCancelled else { return }
+            WatchpointStore.save(snapshot)
+            self?.saveTask = nil
+        }
     }
 
     /// Whether any enabled rule listens for `trigger` — lets callers skip the
@@ -47,25 +64,19 @@ final class WatchpointController {
     /// high-upload rule for every busy app. Resetting makes the next tick
     /// re-establish a baseline instead of diffing across the discontinuity.
     func resetUploadBaseline() {
-        lastUploadBytes.removeAll()
+        uploadRate.reset()
     }
 
     /// Feeds per-app cumulative upload byte counts; the controller derives each
-    /// app's MB/min and raises a high-upload event when a rule's threshold is met.
+    /// app's windowed MB/min and raises a high-upload event when a rule's
+    /// threshold is met.
     func tickUploads(_ perApp: [(app: String, bytesOut: UInt64)], now: Date = Date()) {
-        guard hasEnabledRule(for: .highUpload) else {
-            // Still track so a later-enabled rule has a baseline, but cheaply.
-            for entry in perApp {
-                lastUploadBytes[entry.app] = (entry.bytesOut, now)
-            }
-            return
-        }
+        // Feed the window even with no rule so a later-enabled rule measures from
+        // a real anchor rather than a cold start.
+        let evaluate = hasEnabledRule(for: .highUpload)
         for entry in perApp {
-            defer { lastUploadBytes[entry.app] = (entry.bytesOut, now) }
-            guard let previous = lastUploadBytes[entry.app] else { continue }
-            let seconds = now.timeIntervalSince(previous.at)
-            guard seconds > 0, entry.bytesOut >= previous.bytes else { continue }
-            let mbPerMin = Double(entry.bytesOut - previous.bytes) / 1_000_000 / seconds * 60
+            guard let mbPerMin = uploadRate.rate(app: entry.app, cumulativeBytes: entry.bytesOut, now: now),
+                  evaluate else { continue }
             let event = WatchpointEvent(
                 app: entry.app,
                 trigger: .highUpload,

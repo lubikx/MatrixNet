@@ -8,6 +8,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 > This project follows [Semantic Versioning](https://semver.org): **MAJOR** for
 > incompatible changes, **MINOR** for new features, **PATCH** for bug fixes.
 
+## [1.9.1] - 2026-07-03
+
+### Fixed
+- **DNS-leak detection now sees split-default tunnels.** A manual VPN/proxy
+  (sing-box, tun2socks) that routes all traffic over a `utun` interface via
+  `0.0.0.0/1` overrides — without changing the default route — was invisible to
+  the tunnel check, so leaks went unreported. Detection now resolves the real
+  egress interface with a routing-socket `route get`, covering both NE-style
+  full tunnels and manual split-default setups.
+- **High-upload watchpoints no longer fire on brief bursts.** The upload rate is
+  now averaged over a 30-second window instead of extrapolating a one-second
+  sample ×60, so a photo upload or cloud-sync flush no longer trips a modest
+  threshold.
+
+### Changed
+- Local Network device service labels (Printer, Scanner, File Sharing, Time
+  Machine, …) are now localized. Watchpoint rule edits are saved with a short
+  debounce instead of on every keystroke.
+
 ## [1.9.0] - 2026-07-03
 
 ### Added
