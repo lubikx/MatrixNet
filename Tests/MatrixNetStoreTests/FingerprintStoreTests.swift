@@ -28,4 +28,20 @@ struct FingerprintStoreTests {
         try store.record(app: "Safari", ja4: "t13d_c_d", label: nil, transport: "tcp", at: now)
         #expect(try store.load()["Safari"]?.count == 2)
     }
+
+    @Test("stops inserting new fingerprints at the record cap but still bumps existing ones")
+    func capsRowCount() throws {
+        let store = try FingerprintStore.inMemory(maxRecords: 2)
+        try store.record(app: "A", ja4: "t13d1516h2_a", label: nil, transport: "tcp", at: Date(timeIntervalSince1970: 1))
+        try store.record(app: "A", ja4: "t13d1516h2_b", label: nil, transport: "tcp", at: Date(timeIntervalSince1970: 2))
+        try store.record(app: "B", ja4: "t13d1516h2_c", label: nil, transport: "tcp", at: Date(timeIntervalSince1970: 3)) // over cap
+        try store.record(app: "A", ja4: "t13d1516h2_a", label: nil, transport: "tcp", at: Date(timeIntervalSince1970: 4)) // existing
+
+        let byApp = try store.load()
+        #expect(byApp["B"] == nil)
+        #expect(byApp["A"]?.count == 2)
+        let bumped = byApp["A"]?.first { $0.ja4 == "t13d1516h2_a" }
+        #expect(bumped?.count == 2)
+        #expect(bumped?.lastSeen == Date(timeIntervalSince1970: 4))
+    }
 }

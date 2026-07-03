@@ -152,8 +152,8 @@ public final class AppModel {
         let container = try? SharedModelContainer.make()
         historyStore = container.map(HistoryStore.init(container:))
         usageStore = container.map(UsageStore.init(container:))
-        destinationBaselineStore = container.map(DestinationBaselineStore.init(container:))
-        fingerprintStore = container.map(FingerprintStore.init(container:))
+        destinationBaselineStore = container.map { DestinationBaselineStore(container: $0) }
+        fingerprintStore = container.map { FingerprintStore(container: $0) }
         performUsageLaunchMaintenance()
         knownDestinations = (try? destinationBaselineStore?.load()) ?? [:]
         fingerprintsByApp = (try? fingerprintStore?.load()) ?? [:]

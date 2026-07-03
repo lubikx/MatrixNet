@@ -15,16 +15,25 @@ public struct StoredFingerprint: Sendable, Equatable {
 @MainActor
 public final class FingerprintStore {
     private let container: ModelContainer
+    /// Hard row cap. There is no retention sweep for fingerprints, so this is
+    /// what bounds the table when app names or JA4 strings turn pathological.
+    /// Past the cap, new (app, ja4) pairs stop persisting (fail-open); bumps to
+    /// already-stored pairs continue.
+    private let maxRecords: Int
 
-    public init(container: ModelContainer) {
+    public init(container: ModelContainer, maxRecords: Int = 50_000) {
         self.container = container
+        self.maxRecords = maxRecords
     }
 
     /// In-memory store for tests/previews (a single-model in-memory container is
     /// collision-free, so this does not need the shared container).
-    public static func inMemory() throws -> FingerprintStore {
+    public static func inMemory(maxRecords: Int = 50_000) throws -> FingerprintStore {
         let config = ModelConfiguration(isStoredInMemoryOnly: true)
-        return try FingerprintStore(container: ModelContainer(for: AppFingerprintRecord.self, configurations: config))
+        return try FingerprintStore(
+            container: ModelContainer(for: AppFingerprintRecord.self, configurations: config),
+            maxRecords: maxRecords
+        )
     }
 
     /// Records an observation, bumping count + lastSeen when (app, ja4) exists.
@@ -39,6 +48,7 @@ public final class FingerprintStore {
             existing.lastSeen = max(existing.lastSeen, time)
             if let label { existing.label = label }
         } else {
+            guard try context.fetchCount(FetchDescriptor<AppFingerprintRecord>()) < maxRecords else { return }
             context.insert(AppFingerprintRecord(
                 app: app,
                 ja4: ja4,
