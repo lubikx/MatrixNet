@@ -113,3 +113,27 @@ jobs:
             dist/MatrixNet-*.dmg
             dist/appcast.xml
           generate_release_notes: true
+
+  # Publishing a release resets the "latest release" the app fetches its signed
+  # data assets from, so the asset workflows must run again to re-attach the
+  # geoip/asn/threat archives (+ .edsig signatures). This used to be a manual
+  # follow-up that was easy to forget. workflow_dispatch is one of the two event
+  # types GitHub exempts from GITHUB_TOKEN's no-recursive-runs rule, so these
+  # dispatches do start real runs.
+  redispatch-data-assets:
+    name: Re-attach signed data assets
+    needs: release
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Dispatch asset workflows
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          for workflow in geoip-update.yml asn-update.yml threatlist-update.yml; do
+            gh workflow run "$workflow" --ref "${GITHUB_REF_NAME}"
+            echo "dispatched $workflow"
+          done
