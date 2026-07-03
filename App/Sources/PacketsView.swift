@@ -302,7 +302,6 @@ struct PacketsView: View {
             }
             .help(Text(LocalizedStringKey(captureAction.helpKey)))
             .accessibilityLabel(Text(LocalizedStringKey(captureAction.labelKey)))
-            .keyboardShortcut("r", modifiers: [.command])
             .tint(Theme.accent)
         }
         ToolbarItem(placement: .primaryAction) {
