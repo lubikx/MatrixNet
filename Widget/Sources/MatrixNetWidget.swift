@@ -94,9 +94,12 @@ struct MetricsProvider: TimelineProvider {
 private extension MetricsSnapshot {
     /// A representative snapshot for the gallery/placeholder.
     static let preview = MetricsSnapshot(
-        activeConnections: 24, totalConnections: 58,
-        bytesIn: 2_415_919_104, bytesOut: 188_743_680,
-        throughputIn: 1_310_720, throughputOut: 65536,
+        activeConnections: 24,
+        totalConnections: 58,
+        bytesIn: 2_415_919_104,
+        bytesOut: 188_743_680,
+        throughputIn: 1_310_720,
+        throughputOut: 65536,
         topApps: [
             .init(name: "Safari", bytes: 1_073_741_824),
             .init(name: "Spotify", bytes: 268_435_456),
