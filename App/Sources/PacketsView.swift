@@ -22,6 +22,7 @@ struct PacketsView: View {
     @State private var lastRawCount = -1
     @State private var lastRawLastID: UInt64?
     @State private var search = ""
+    @State private var quickFilter: PacketQuickFilter = .all
     @State private var followStream: FollowStreamData?
     @State private var sortOrder = [KeyPathComparator(\PacketRow.timestamp, order: .forward)]
     @State private var columns = TableColumnCustomization<PacketRow>()
@@ -39,7 +40,10 @@ struct PacketsView: View {
     }
 
     private var sortedPackets: [PacketRow] {
-        let base = search.isEmpty ? capture.packets : capture.packets.filter { matches($0, search) }
+        let quickFiltered = capture.packets.filter {
+            quickFilter.matches(protocolPath: $0.protocolPath, summary: $0.summary, processName: $0.processName)
+        }
+        let base = search.isEmpty ? quickFiltered : quickFiltered.filter { matches($0, search) }
         return base.sorted(using: sortOrder)
     }
 
@@ -84,6 +88,7 @@ struct PacketsView: View {
             }
         }
         .onChange(of: search) { _, _ in displayedPackets = sortedPackets }
+        .onChange(of: quickFilter) { _, _ in displayedPackets = sortedPackets }
         .onChange(of: sortOrder) { _, _ in displayedPackets = sortedPackets }
         .sheet(item: $followStream) { FollowStreamView(stream: $0) }
     }
@@ -258,6 +263,20 @@ struct PacketsView: View {
             .tint(Theme.accent)
         }
         ToolbarItem(placement: .primaryAction) {
+            Menu {
+                Picker("Protocol Filter", selection: $quickFilter) {
+                    ForEach(PacketQuickFilter.allCases, id: \.self) { filter in
+                        Label(filter.title, systemImage: filter.systemImage)
+                            .tag(filter)
+                    }
+                }
+                .pickerStyle(.inline)
+            } label: {
+                Label(quickFilter.title, systemImage: quickFilter.systemImage)
+            }
+            .help(Text(quickFilter.helpText))
+        }
+        ToolbarItem(placement: .primaryAction) {
             Button { showDomains.toggle() } label: {
                 Label(
                     showDomains ? LocalizedStringKey("Domains") : LocalizedStringKey("IPs"),
@@ -331,6 +350,39 @@ struct PacketsView: View {
         let records = PacketCaptureModel.pcapngRecords(for: selected)
         Task.detached(priority: .utility) {
             try? Data(PcapNGWriter.pcapng(records: records)).write(to: url)
+        }
+    }
+}
+
+private extension PacketQuickFilter {
+    var title: LocalizedStringKey {
+        switch self {
+        case .all: "All Packets"
+        case .dns: "DNS"
+        case .tls: "TLS"
+        case .http: "HTTP"
+        case .quic: "QUIC"
+        case .tcp: "TCP"
+        case .udp: "UDP"
+        }
+    }
+
+    var systemImage: String {
+        switch self {
+        case .all: "line.3.horizontal.decrease.circle"
+        case .dns: "network"
+        case .tls: "lock.shield"
+        case .http: "globe"
+        case .quic: "bolt.horizontal.circle"
+        case .tcp: "arrow.left.arrow.right"
+        case .udp: "paperplane"
+        }
+    }
+
+    var helpText: LocalizedStringKey {
+        switch self {
+        case .all: "Show all packet protocols"
+        case .dns, .tls, .http, .quic, .tcp, .udp: title
         }
     }
 }
