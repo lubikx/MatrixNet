@@ -30,14 +30,19 @@ struct FollowStreamData: Identifiable {
 
         var segments: [TCPConversation.Segment] = []
         for packet in allPackets {
+            // Two passes: a header-only parse decides flow membership first, so
+            // the payload copy happens only for this flow's packets — carving
+            // all ~5000 buffered packets up-front would memcpy every payload
+            // (utun TSO segments run to 64 KB) just to discard most of them.
+            let headers = dissector.dissect(packet.bytes, linkType: packet.linkType, detailed: false)
+            guard let tuple = headers.fiveTuple, tuple.flowKey == flowKey else { continue }
             let dissected = dissector.dissect(
                 packet.bytes,
                 linkType: packet.linkType,
                 detailed: false,
                 carvePayload: true
             )
-            guard let tuple = dissected.fiveTuple, tuple.flowKey == flowKey,
-                  let tcp = dissected.tcpSegment, let payload = dissected.applicationPayload else { continue }
+            guard let tcp = dissected.tcpSegment, let payload = dissected.applicationPayload else { continue }
             segments.append(TCPConversation.Segment(
                 outbound: packet.direction == .outbound,
                 sequence: tcp.sequence,
