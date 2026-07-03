@@ -11320,52 +11320,6 @@
         }
       }
     },
-    "Resolve a proxied destination's country via encrypted DNS (DoH). On by default.": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Land eines Proxy-Ziels über verschlüsseltes DNS (DoH) ermitteln. Standardmäßig an."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Resolver el país de un destino por proxy mediante DNS cifrado (DoH). Activado por defecto."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Résoudre le pays d’une destination relayée via DNS chiffré (DoH). Activé par défaut."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "暗号化DNS（DoH）でプロキシ経由先の国を解決します。既定で有効。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "암호화 DNS(DoH)로 프록시 대상의 국가를 확인합니다. 기본 켜짐."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "通过加密 DNS(DoH)解析经代理目的地的国家。默认开启。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "透過加密 DNS(DoH)解析經代理目的地的國家。預設開啟。"
-          }
-        }
-      }
-    },
     "Live updates paused while a packet is selected.": {
       "localizations": {
         "de": {
@@ -15962,6 +15916,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "%.1f MB/min"
+          }
+        }
+      }
+    },
+    "Recovers a proxied destination's country by resolving its domain via encrypted DNS (DoH). On by default. When on, this sends the observed domain of a proxied flow to Cloudflare (1.1.1.1) — the only case where MatrixNet contacts a third party. Turn it off to stay fully on-device.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "通过加密 DNS(DoH)解析域名来恢复经代理目的地的国家。默认开启。开启时,会把经代理流量所观测到的域名发送给 Cloudflare(1.1.1.1)——这是 MatrixNet 唯一联系第三方的情形。关闭后完全在设备本地运行。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "透過加密 DNS(DoH)解析網域來還原經代理目的地的國家。預設開啟。開啟時,會將經代理流量所觀測到的網域傳送給 Cloudflare(1.1.1.1)——這是 MatrixNet 唯一聯繫第三方的情況。關閉後完全在裝置本機運作。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暗号化DNS(DoH)でドメインを解決してプロキシ経由先の国を復元します。既定で有効。有効の間、プロキシ経由フローで観測されたドメインを Cloudflare(1.1.1.1)へ送信します——MatrixNet が第三者へ接続する唯一のケースです。オフにすると完全に端末内で完結します。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "암호화 DNS(DoH)로 도메인을 확인하여 프록시 대상의 국가를 복원합니다. 기본 켜짐. 켜져 있는 동안 프록시 흐름에서 관찰된 도메인을 Cloudflare(1.1.1.1)로 전송합니다 — MatrixNet이 제3자에 연결하는 유일한 경우입니다. 끄면 완전히 기기 내에서만 동작합니다."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Récupère le pays d’une destination relayée en résolvant son domaine via DNS chiffré (DoH). Activé par défaut. Une fois activé, le domaine observé d’un flux relayé est envoyé à Cloudflare (1.1.1.1) — le seul cas où MatrixNet contacte un tiers. Désactivez-le pour rester entièrement sur l’appareil."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ermittelt das Land eines Proxy-Ziels, indem seine Domain über verschlüsseltes DNS (DoH) aufgelöst wird. Standardmäßig an. Wenn aktiviert, wird die beobachtete Domain eines Proxy-Flows an Cloudflare (1.1.1.1) gesendet — der einzige Fall, in dem MatrixNet einen Dritten kontaktiert. Zum vollständig lokalen Betrieb ausschalten."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recupera el país de un destino por proxy resolviendo su dominio mediante DNS cifrado (DoH). Activado por defecto. Cuando está activado, el dominio observado de un flujo por proxy se envía a Cloudflare (1.1.1.1): el único caso en que MatrixNet contacta con un tercero. Desactívalo para permanecer completamente en el dispositivo."
           }
         }
       }
