@@ -8,6 +8,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 > This project follows [Semantic Versioning](https://semver.org): **MAJOR** for
 > incompatible changes, **MINOR** for new features, **PATCH** for bug fixes.
 
+## [1.10.0] - 2026-07-03
+
+### Added
+- **Overview now calls out what needs attention.** The dashboard surfaces paused
+  monitoring, helper readiness, DNS leaks, threat destinations, and proxy traffic
+  that needs packet capture for real byte volume.
+- **Packet capture setup is easier to recover.** The Packets view now shows a
+  step-based setup state, helper approval/reinstall actions, protocol quick
+  filters, and clearer toolbar labels for capture, clear, export, and Follow
+  Stream.
+- **Connections are easier to act on.** App groups and connection rows now have
+  context actions to copy identifiers or jump straight to matching packets.
+- **Watchpoints have templates.** Common rules for threat connections, Tor exits,
+  DNS leaks, unsigned processes, high upload, and custom rules can be created
+  from a template menu.
+- **Sidebar status center.** The navigation sidebar now exposes passive monitor,
+  packet capture, helper, DNS leak, and active-connection status from one compact
+  control.
+
+### Changed
+- Toolbar help, accessibility labels, and safe keyboard shortcuts were tightened
+  across the Connections and Packets views.
+- All new interaction copy is translated in the seven non-English localizations
+  and tracked in the UI interaction localization ledger.
+
 ## [1.9.3] - 2026-07-03
 
 ### Fixed

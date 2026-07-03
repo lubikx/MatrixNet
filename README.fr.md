@@ -34,7 +34,9 @@ MatrixNet est strictement **passif — observer, jamais bloquer**. Pas de pare-f
 
 ### 🔭 Surveillance des connexions
 - Un **tableau de bord Aperçu** en direct : graphe de débit (dernière minute), indicateurs clés (connexions actives, total de session, apps actives, pays atteints, connexions à risque, part via proxy), répartition des protocoles, principaux pays de destination et une liste enrichie des plus gros consommateurs.
+- Un centre d'état compact et le panneau **À surveiller** affichent la surveillance en pause, l'état de l'assistant, les fuites DNS, les destinations à risque et les cas où la capture de paquets est nécessaire pour mesurer les octets proxy réels.
 - Liste des connexions en direct à l'échelle du système, par app : processus, hôte/IP distant, pays, débit montant/descendant, octets cumulés et cycle de vie de la connexion. Les vues Connexions, Historique et Usage regroupent par app par défaut — cliquez sur une app pour explorer ses flux individuels.
+- Cliquez avec le bouton droit sur un groupe d'apps ou une connexion pour copier les identifiants ou ouvrir directement les paquets correspondants.
 - Attribution des processus par le noyau — le même mécanisme que `nettop` et le Moniteur d'activité — donc une attribution exacte sans course au polling.
 - **Rôle client/serveur** déduit des ports (cet hôte a-t-il initié ou accepté la connexion ?).
 - **Conscience des proxys et VPN/tunnels** — les connexions dont le distant est votre proxy configuré ou local sont signalées, et les processus qui relaient le trafic d'autres apps (tunnels NetworkExtension) portent un badge, pour voir clairement quand le trafic est routé. Avec la capture de paquets active, une connexion relayée affiche tout de même son vrai domaine et son volume (lus sur l'interface tunnel), et la métrique « via proxy » est une part d'octets.
@@ -59,12 +61,10 @@ MatrixNet est strictement **passif — observer, jamais bloquer**. Pas de pare-f
 - **DNS chiffré par app** — repérez les apps qui utilisent encore le DNS en clair plutôt que DoT, DoQ ou DoH (avec le résolveur nommé), classé à partir du 5-tuple et du nom d'hôte — sans capture de paquets.
 - **Chronologie d'activité par app** — une bande par app montre quand elle a été active (par heure ou par jour) à partir de l'usage enregistré, pour faire ressortir l'activité en arrière-plan ou nocturne.
 - Une vue à trois volets façon Wireshark : liste des paquets, arbre de détail des protocoles et hexa synchronisé.
-- Réassemblage Suivre le flux et un langage de filtres d'affichage pour découper la capture.
-- Filtrage des paquets jusqu'à une seule app ou une seule connexion.
-- Export des paquets sélectionnés ou de sessions entières en **pcapng** — avec les métadonnées de processus par paquet — pour les passer à Wireshark.
-
 - **Suivre le flux** — reconstituez la conversation en clair d'un flux TCP capturé (les deux sens, colorés par direction, bascule ASCII / hex), comme le fait Wireshark.
 - **Enregistreur de vol** — le tampon de paquets en direct réside en mémoire et est abandonné par défaut ; enregistrez seulement les **60 dernières secondes** (ou 5 minutes) dans un pcapng lorsque quelque chose attire votre attention.
+- Filtrez les paquets par app, connexion, texte de recherche ou filtres rapides de protocole pour DNS/TLS/HTTP/QUIC/TCP/UDP.
+- Export des paquets sélectionnés ou de sessions entières en **pcapng** — avec les métadonnées de processus par paquet — pour les passer à Wireshark.
 
 ### 🛰️ Attribution et identité
 - **Opérateur réseau (ASN)** — chaque hôte distant est étiqueté avec l'organisation qui l'exploite (Cloudflare, AWS, GitHub…), pas seulement son pays, depuis un jeu de données DB-IP auto-actualisé et vérifié par signature. Affiché dans les connexions et l'inspecteur, et recherchable.
@@ -75,6 +75,7 @@ MatrixNet est strictement **passif — observer, jamais bloquer**. Pas de pare-f
 
 ### 🔔 Points de surveillance
 - Des règles utilisateur qui réagissent aux signaux passifs — une connexion à une menace ou à Tor, un nouveau pays, un processus non signé, une fuite DNS, ou un envoi au-dessus d'un seuil — en vous notifiant, en enregistrant un enregistrement de vol, ou en lançant un **Raccourci**. Indicatif uniquement ; MatrixNet ne bloque jamais.
+- Des modèles intégrés créent les points de surveillance courants en un clic ; les règles personnalisées restent disponibles pour le reste.
 
 ### 📡 Réseau local
 - **Découverte Bonjour optionnelle** des appareils de votre réseau local — imprimantes, récepteurs multimédias (AirPlay/Chromecast), hubs domotiques (HomeKit/Matter) et partages de fichiers. Désactivée par défaut ; l'activer demande l'autorisation réseau local de macOS, donc MatrixNet reste passif jusqu'à ce que vous le demandiez.

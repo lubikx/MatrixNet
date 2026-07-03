@@ -49,10 +49,15 @@ fighting it.
   metrics (active connections, session total, active apps, countries reached,
   threat connections, share via proxy), a protocol-mix breakdown, top
   destination countries, and an enriched Top Talkers list.
+- A compact status center and **Needs Attention** panel surface paused monitoring,
+  helper readiness, DNS leaks, threat destinations, and when packet capture is
+  needed for proxy byte volume.
 - System-wide, per-app live connection list: process, remote host/IP, country,
   up/down rate, cumulative bytes, and connection lifecycle. The Connections,
   History and Usage views **group by app by default** — click an app to drill
   into its individual flows.
+- Right-click any app group or connection to copy identifiers or jump directly to
+  matching packets.
 - Kernel-attributed process ownership — the same mechanism `nettop` and Activity
   Monitor use — so attribution is accurate without polling races.
 - **Client/server role** inferred per flow from the ports (did this host dial
@@ -119,7 +124,8 @@ fighting it.
 - **Flight recorder** — the live packet buffer is memory-resident and dropped by
   default; save just the last 60 seconds (or 5 minutes) to a pcapng after
   something catches your eye.
-- Filter packets down to a single app or a single connection.
+- Filter packets by app, connection, search text, or quick protocol filters for
+  DNS/TLS/HTTP/QUIC/TCP/UDP.
 - Export selected packets or whole sessions to **pcapng** — including per-packet
   process metadata — to hand off to Wireshark.
 
@@ -145,6 +151,8 @@ fighting it.
   country, an unsigned process, a DNS leak, or an upload over a threshold — by
   notifying you, saving a flight recording, or running a **Shortcut**. Advisory
   only; MatrixNet never blocks.
+- Built-in templates create the common watchpoints in one click, while custom
+  rules remain available for everything else.
 
 ### 📡 Local Network
 - **Opt-in Bonjour discovery** of devices sharing your LAN — printers, media
