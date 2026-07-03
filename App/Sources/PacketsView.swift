@@ -295,6 +295,7 @@ struct PacketsView: View {
         ToolbarItem(placement: .primaryAction) {
             Button {
                 capture.clear()
+                selection = nil
                 rawPacketCount = 0
                 lastRawCount = 0
                 lastRawLastID = nil
