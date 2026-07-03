@@ -286,11 +286,16 @@ final class PacketCaptureModel: NSObject, CaptureClient, @unchecked Sendable {
     }
 
     private func append(_ rows: [DissectedRow]) {
+        // Resolve each PID once per batch: fullProcessName validates its cache
+        // with a per-call proc_pidinfo sysctl, so calling it per packet (and
+        // again in detectDNSLeaks) cost two main-actor syscalls per packet at
+        // capture rates. PIDs ≤ 0 keep their own per-packet comm fallback.
+        let names = batchNames(for: rows)
         for row in rows {
             packets.append(PacketRow(
                 id: nextID,
                 timestamp: Date(timeIntervalSince1970: row.packet.timestamp),
-                processName: fullProcessName(pid: row.packet.pid, fallback: row.packet.processName),
+                processName: names[row.packet.pid] ?? row.packet.processName,
                 pid: row.packet.pid,
                 direction: direction(from: row.packet.direction),
                 summary: row.dissected.summary,
@@ -303,19 +308,28 @@ final class PacketCaptureModel: NSObject, CaptureClient, @unchecked Sendable {
         if packets.count > maxPackets {
             packets.removeFirst(packets.count - maxPackets)
         }
-        detectDNSLeaks(rows)
+        detectDNSLeaks(rows, names: names)
         attribute(rows)
+    }
+
+    /// One name lookup per distinct PID in the batch (see `append`).
+    private func batchNames(for rows: [DissectedRow]) -> [Int32: String] {
+        var names: [Int32: String] = [:]
+        for row in rows where row.packet.pid > 0 && names[row.packet.pid] == nil {
+            names[row.packet.pid] = fullProcessName(pid: row.packet.pid, fallback: row.packet.processName)
+        }
+        return names
     }
 
     /// Flags cleartext DNS that escaped the system tunnel on a physical
     /// interface (DNS leak). Uses per-packet ground truth from PKTAP — the
     /// egress interface and direction — so a fake-IP proxy cannot mask it.
-    private func detectDNSLeaks(_ rows: [DissectedRow]) {
+    private func detectDNSLeaks(_ rows: [DissectedRow], names: [Int32: String]) {
         guard ProxyInfo.isSystemTunneled else { return }
         let enabled = Preferences(defaults: SharedMetricsStore.sharedDefaults ?? .standard).dnsLeakAlertsEnabled
         for row in rows {
             guard let tuple = row.dissected.fiveTuple else { continue }
-            let processName = fullProcessName(pid: row.packet.pid, fallback: row.packet.processName)
+            let processName = names[row.packet.pid] ?? row.packet.processName
             let observation = DNSLeakDetector.Observation(
                 proto: tuple.proto,
                 destination: tuple.destination,

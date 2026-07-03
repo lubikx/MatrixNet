@@ -18,6 +18,13 @@ public struct WirePacket: Codable, Sendable, Equatable {
     /// The interface the packet crossed (pth_ifname, e.g. "en0" or "utun4").
     public let interfaceName: String
     /// 0 = unknown, 1 = outbound, 2 = inbound.
+    ///
+    /// This is the wire framing's own convention — NOT the kernel's PKTAP
+    /// flag values, which are numerically opposite (PTH_FLAG_DIR_OUT = 0x2,
+    /// PTH_FLAG_DIR_IN = 0x1). The helper normalises kernel flags into
+    /// `TrafficDirection` via `PKTAPParser` and encodes that enum here; the
+    /// app decodes with the same 1 = out / 2 = in table. Keep both sides in
+    /// sync and never feed raw pth_flags into this field.
     public let direction: UInt8
     /// DLT of `data` (1 = Ethernet, 12 = raw IP).
     public let dlt: UInt32
