@@ -13,9 +13,18 @@ public actor FlowCorrelator {
     /// (not just the latest) means removing one connection never blinds the PID
     /// fallback to the process's other still-open connections.
     private var connectionIDsByPID: [Int32: [UUID]] = [:]
+    /// IP→hostname enrichment, bounded by generational rotation: when the
+    /// current table hits `maxHostnames` the whole table becomes the previous
+    /// generation (still readable) and a fresh one starts. A weeks-long
+    /// monitoring session therefore keeps at most two generations of names
+    /// instead of every IP ever observed.
     private var hostnamesByIP: [IPAddress: String] = [:]
+    private var previousHostnamesByIP: [IPAddress: String] = [:]
+    private let maxHostnames: Int
 
-    public init() {}
+    public init(maxHostnames: Int = 10_000) {
+        self.maxHostnames = maxHostnames
+    }
 
     /// Registers or replaces a connection. A newer connection sharing a flow key
     /// (e.g. port reuse) takes over that key for future packet lookups.
@@ -79,17 +88,22 @@ public actor FlowCorrelator {
     /// keeps only the most recent name. Per-flow accuracy would require keying by
     /// connection; the per-IP map is a deliberate, bounded simplification.
     public func recordHostname(_ hostname: String, for ip: IPAddress) {
+        if hostnamesByIP.count >= maxHostnames, hostnamesByIP.index(forKey: ip) == nil {
+            previousHostnamesByIP = hostnamesByIP
+            hostnamesByIP = [:]
+        }
         hostnamesByIP[ip] = hostname
     }
 
     /// The hostname observed for an IP, if any.
     public func hostname(for ip: IPAddress) -> String? {
-        hostnamesByIP[ip]
+        hostnamesByIP[ip] ?? previousHostnamesByIP[ip]
     }
 
     /// The full IP→hostname table observed so far (SNI + DNS enrichment).
     public func allHostnames() -> [IPAddress: String] {
-        hostnamesByIP
+        guard !previousHostnamesByIP.isEmpty else { return hostnamesByIP }
+        return previousHostnamesByIP.merging(hostnamesByIP) { _, current in current }
     }
 
     /// All currently tracked connections.
