@@ -145,10 +145,17 @@ private struct MonitorStatusBar: View {
     }
 
     private var accessibilityValue: Text {
-        if model.isMonitoring {
-            Text("Monitoring, \(model.activeCount) active")
+        let dnsLeakCount = capture.dnsLeaks.count
+        if dnsLeakCount > 0 {
+            if model.isMonitoring {
+                return Text("Monitoring, \(model.activeCount) active, DNS leaks: \(dnsLeakCount)")
+            } else {
+                return Text("Paused, \(model.activeCount) active, DNS leaks: \(dnsLeakCount)")
+            }
+        } else if model.isMonitoring {
+            return Text("Monitoring, \(model.activeCount) active")
         } else {
-            Text("Paused, \(model.activeCount) active")
+            return Text("Paused, \(model.activeCount) active")
         }
     }
 }

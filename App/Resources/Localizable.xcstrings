@@ -18403,6 +18403,98 @@
           }
         }
       }
+    },
+    "Monitoring, %lld active, DNS leaks: %lld": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Überwachung, %lld aktiv, DNS-Lecks: %lld"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supervisando, %lld activas, fugas de DNS: %lld"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Surveillance, %lld actives, fuites DNS : %lld"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "監視中、%lld 件アクティブ、DNSリーク: %lld"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "모니터링 중, %lld개 활성, DNS 누출: %lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "监控中，%lld 个活跃，DNS 泄漏：%lld"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "監控中，%lld 個作用中，DNS 洩漏：%lld"
+          }
+        }
+      }
+    },
+    "Paused, %lld active, DNS leaks: %lld": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pausiert, %lld aktiv, DNS-Lecks: %lld"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En pausa, %lld activas, fugas de DNS: %lld"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En pause, %lld actives, fuites DNS : %lld"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一時停止中、%lld 件アクティブ、DNSリーク: %lld"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "일시 중지됨, %lld개 활성, DNS 누출: %lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已暂停，%lld 个活跃，DNS 泄漏：%lld"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已暫停，%lld 個作用中，DNS 洩漏：%lld"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
