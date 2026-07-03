@@ -143,6 +143,14 @@ final class PKTAPCaptureEngine: @unchecked Sendable {
         readSource.setEventHandler { [weak self] in
             self?.drain(descriptor: descriptor, capacity: capacity)
         }
+        // The cancellation handler owns closing the fd. Closing it before the
+        // source's cancellation completes is documented undefined behaviour
+        // (dispatch_source_cancel(3)); the kernel reuses fd numbers immediately,
+        // so a stop-then-restart cycle could hand the old source's number to the
+        // new BPF session while the old source is still winding down.
+        readSource.setCancelHandler {
+            close(descriptor)
+        }
         readSource.resume()
         source = readSource
     }
@@ -189,9 +197,15 @@ final class PKTAPCaptureEngine: @unchecked Sendable {
     }
 
     private func cleanup() {
-        source?.cancel()
-        source = nil
-        if fileDescriptor >= 0 {
+        if let source {
+            // The source's cancellation handler closes the fd once cancellation
+            // has actually completed on the queue — never close it here first.
+            source.cancel()
+            self.source = nil
+            fileDescriptor = -1
+        } else if fileDescriptor >= 0 {
+            // start() failed before a read source existed: nothing references
+            // the fd yet, so it is safe to close directly.
             close(fileDescriptor)
             fileDescriptor = -1
         }
