@@ -138,4 +138,13 @@ struct WorldMapTests {
         #expect(abs(centroid.longitude - -98.5) < 0.05)
         #expect(abs(centroid.latitude - 39.8) < 0.05)
     }
+
+    @Test("a corrupted land count larger than the remaining bytes is rejected up front")
+    func corruptedLandCount() {
+        // Header: width 2, height 2 (big-endian), then a land count claiming
+        // 0x7FFFFFFF cells with no cell data behind it. The declaration check
+        // must reject it before any capacity is reserved for it.
+        let bytes: [UInt8] = [0x00, 0x02, 0x00, 0x02, 0x7F, 0xFF, 0xFF, 0xFF]
+        #expect(WorldMap(data: Data(bytes)) == nil)
+    }
 }

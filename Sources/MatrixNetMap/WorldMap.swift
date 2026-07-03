@@ -98,7 +98,11 @@ public struct WorldMap: Sendable {
         }
 
         guard let width = readUInt16(), let height = readUInt16(), width > 0, height > 0 else { return nil }
-        guard let landCount = readUInt32() else { return nil }
+        // Validate the declared cell count against the bytes actually present
+        // (4 bytes per cell) before reserving capacity for it, so a corrupted
+        // count can never trigger a giant speculative allocation — the same
+        // up-front guard the GeoIP/ASN/Threat parsers use.
+        guard let landCount = readUInt32(), offset + landCount * 4 <= bytes.count else { return nil }
         var cells = [LandCell]()
         cells.reserveCapacity(landCount)
         for _ in 0 ..< landCount {
