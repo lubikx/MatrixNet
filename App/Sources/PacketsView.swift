@@ -142,7 +142,10 @@ struct PacketsView: View {
                 }
                 if displayedPackets.isEmpty {
                     if hasActivePacketFilter {
-                        FilteredPacketsEmptyState {
+                        FilteredResultsEmptyState(
+                            title: "No matching packets",
+                            message: "The current search or protocol filter hides all captured packets."
+                        ) {
                             quickFilter = .all
                             search = ""
                             selection = nil

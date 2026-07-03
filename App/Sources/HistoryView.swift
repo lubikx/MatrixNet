@@ -56,6 +56,14 @@ struct HistoryView: View {
                     systemImage: "clock.arrow.circlepath",
                     description: Text("Connections you make while monitoring is on are recorded here.")
                 )
+            } else if searchRangeFiltered.isEmpty {
+                FilteredResultsEmptyState(
+                    title: "No matching history",
+                    message: "The current search or time range hides all recorded connections."
+                ) {
+                    search = ""
+                    range = .all
+                }
             } else if showingGroups {
                 appGroupTable
             } else {

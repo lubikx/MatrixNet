@@ -69,9 +69,11 @@ struct PacketsDNSLeakBanner: View {
     }
 }
 
-/// Shown when a search or protocol quick-filter hides every captured packet,
-/// with a one-click way back to the full list.
-struct FilteredPacketsEmptyState: View {
+/// Shown when a search or filter hides every row of a list (packets,
+/// connections, history), with a one-click way back to the full list.
+struct FilteredResultsEmptyState: View {
+    let title: LocalizedStringKey
+    let message: LocalizedStringKey
     let onClearFilters: () -> Void
 
     var body: some View {
@@ -79,9 +81,9 @@ struct FilteredPacketsEmptyState: View {
             Image(systemName: "line.3.horizontal.decrease.circle")
                 .font(.system(size: 34))
                 .foregroundStyle(.secondary)
-            Text("No matching packets")
+            Text(title)
                 .font(.title3.weight(.semibold))
-            Text("The current search or protocol filter hides all captured packets.")
+            Text(message)
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)

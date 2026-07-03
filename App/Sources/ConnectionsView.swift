@@ -78,6 +78,13 @@ struct ConnectionsView: View {
                     UnavailableStateView()
                 } else if model.connections.isEmpty {
                     EmptyStateView()
+                } else if searchFiltered.isEmpty {
+                    FilteredResultsEmptyState(
+                        title: "No matching connections",
+                        message: "The current search hides all live connections."
+                    ) {
+                        search = ""
+                    }
                 } else if showingGroups {
                     appGroupTable(ConnectionGrouping.byApp(searchFiltered))
                 } else {
@@ -301,7 +308,11 @@ struct ConnectionsView: View {
             .keyboardShortcut("i", modifiers: [.command, .option])
         }
     }
+}
 
+// MARK: - Context actions
+
+private extension ConnectionsView {
     @ViewBuilder
     private func connectionContextMenu(_ connection: Connection) -> some View {
         let payload = actionPayload(for: connection)
