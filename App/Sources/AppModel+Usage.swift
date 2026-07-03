@@ -24,11 +24,17 @@ extension AppModel {
     /// the flush path rather than launch-only maintenance so a menu-bar app
     /// that stays up for weeks still gets its daily sweep.
     private func purgeChangeLogIfDue(now: Date) {
-        guard let historyStore, now.timeIntervalSince(lastChangeLogPurge) >= 86400 else { return }
-        lastChangeLogPurge = now
+        guard let historyStore, changeLogPurgeSchedule.shouldFire(now: now) else { return }
         let cutoff = now.addingTimeInterval(-7 * 86400)
-        Task.detached(priority: .utility) {
-            try? historyStore.purgeChangeHistory(olderThan: cutoff)
+        Task.detached(priority: .utility) { [weak self] in
+            do {
+                try historyStore.purgeChangeHistory(olderThan: cutoff)
+            } catch {
+                // A transient failure (e.g. a write clashing with the main
+                // context's usage flush) must not silently skip a whole day of
+                // sweeping — rewind the schedule so it retries within the hour.
+                await MainActor.run { self?.changeLogPurgeSchedule.noteFailure() }
+            }
         }
     }
 
