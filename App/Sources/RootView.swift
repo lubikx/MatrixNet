@@ -4,6 +4,7 @@ import SwiftUI
 struct RootView: View {
     @Environment(AppModel.self) private var model
     @State private var selection: Section = .connections
+    @State private var packetSearchRequest: String?
 
     enum Section: String, CaseIterable, Identifiable {
         case overview
@@ -55,9 +56,13 @@ struct RootView: View {
             switch selection {
             case .overview: OverviewView()
             case .usage: UsageView()
-            case .connections: ConnectionsView()
+            case .connections:
+                ConnectionsView { query in
+                    packetSearchRequest = query
+                    selection = .packets
+                }
             case .map: GlobeView()
-            case .packets: PacketsView()
+            case .packets: PacketsView(searchRequest: $packetSearchRequest)
             case .lan: LANView()
             case .history: HistoryView()
             }

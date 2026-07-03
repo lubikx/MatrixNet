@@ -1,3 +1,4 @@
+import AppKit
 import MatrixNetModel
 import SwiftUI
 
@@ -6,11 +7,13 @@ import SwiftUI
 struct ConnectionsView: View {
     @Environment(AppModel.self) private var model
     @Environment(PacketCaptureModel.self) private var capture
+    let onShowPackets: (String) -> Void
     @State private var search = ""
     @State private var selection: Connection.ID?
     @State private var sortOrder = [KeyPathComparator(\Connection.lastActivityAt, order: .reverse)]
     @State private var columns = TableColumnCustomization<Connection>()
     @State private var showInspector = true
+    @State private var copiedToken: UUID?
     /// Aggregate the table by app (default). Tap an app to drill into its flows.
     @State private var groupByApp = true
     /// When set (while grouping), the flat table shows just this app's flows.
@@ -92,12 +95,22 @@ struct ConnectionsView: View {
             ConnectionInspector(connection: selectedConnection)
                 .inspectorColumnWidth(min: 260, ideal: 300, max: 360)
         }
+        .overlay(alignment: .bottom) {
+            if copiedToken != nil {
+                Label("Copied", systemImage: "checkmark.circle.fill")
+                    .font(.caption.weight(.medium))
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 7)
+                    .background(.regularMaterial, in: Capsule())
+                    .padding(.bottom, 12)
+            }
+        }
     }
 
     /// The default aggregated view: one row per app (busiest first). Selecting a
     /// row drills into that app's individual flows.
     private func appGroupTable(_ groups: [AppConnectionGroup]) -> some View {
-        Table(groups, selection: $groupSelection) {
+        Table(of: AppConnectionGroup.self, selection: $groupSelection) {
             TableColumn("Application") { group in
                 AppCell(app: group.app)
             }
@@ -126,6 +139,11 @@ struct ConnectionsView: View {
                     .frame(maxWidth: .infinity, alignment: .trailing)
             }
             .width(min: 56, ideal: 80, max: 140)
+        } rows: {
+            ForEach(groups) { group in
+                TableRow(group)
+                    .contextMenu { appGroupContextMenu(group) }
+            }
         }
         .tableStyle(.inset)
         .onChange(of: groupSelection) { _, newValue in
@@ -137,7 +155,12 @@ struct ConnectionsView: View {
     }
 
     private func table(_ rows: [Connection]) -> some View {
-        Table(rows, selection: $selection, sortOrder: $sortOrder, columnCustomization: $columns) {
+        Table(
+            of: Connection.self,
+            selection: $selection,
+            sortOrder: $sortOrder,
+            columnCustomization: $columns
+        ) {
             TableColumn("Application", value: \.app.displayName) { connection in
                 AppCell(app: connection.app)
             }
@@ -199,6 +222,11 @@ struct ConnectionsView: View {
             }
             .width(min: 60, ideal: 76, max: 120)
             .customizationID("state")
+        } rows: {
+            ForEach(rows) { connection in
+                TableRow(connection)
+                    .contextMenu { connectionContextMenu(connection) }
+            }
         }
         .tableStyle(.inset)
         .persistTableColumns($columns, key: "table.connections")
@@ -255,6 +283,82 @@ struct ConnectionsView: View {
         ToolbarItem(placement: .primaryAction) {
             Button { showInspector.toggle() } label: {
                 Label("Inspector", systemImage: "sidebar.right")
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func connectionContextMenu(_ connection: Connection) -> some View {
+        let payload = actionPayload(for: connection)
+        Section("Connection Actions") {
+            Button {
+                copyToPasteboard(payload.appName)
+            } label: {
+                Label("Copy App Name", systemImage: "doc.on.doc")
+            }
+            Button {
+                copyToPasteboard(payload.remoteHost)
+            } label: {
+                Label("Copy Remote", systemImage: "network")
+            }
+            Button {
+                copyToPasteboard(payload.endpointText)
+            } label: {
+                Label("Copy Endpoint", systemImage: "point.3.connected.trianglepath.dotted")
+            }
+            Button {
+                onShowPackets(payload.packetSearchQuery)
+            } label: {
+                Label("Show Matching Packets", systemImage: "scope")
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func appGroupContextMenu(_ group: AppConnectionGroup) -> some View {
+        Section("Connection Actions") {
+            Button {
+                copyToPasteboard(group.app.displayName)
+            } label: {
+                Label("Copy App Name", systemImage: "doc.on.doc")
+            }
+            Button {
+                onShowPackets(group.app.displayName)
+            } label: {
+                Label("Show App Packets", systemImage: "scope")
+            }
+        }
+    }
+
+    private func actionPayload(for connection: Connection) -> ConnectionActionPayload {
+        let endpoint = connection.fiveTuple.destination
+        let remoteIP = endpoint.address.description
+        let remoteHost = AddressDisplay.host(
+            ip: remoteIP,
+            name: connection.remoteHostname,
+            showDomains: showDomains
+        )
+        return ConnectionActionPayloadBuilder.build(
+            appName: connection.app.displayName,
+            remoteHost: remoteHost,
+            remoteIP: remoteIP,
+            remotePort: endpoint.port
+        )
+    }
+
+    private func copyToPasteboard(_ value: String) {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(value, forType: .string)
+        showCopiedConfirmation()
+    }
+
+    private func showCopiedConfirmation() {
+        let token = UUID()
+        copiedToken = token
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(1200))
+            if copiedToken == token {
+                copiedToken = nil
             }
         }
     }

@@ -10,6 +10,7 @@ import UniformTypeIdentifiers
 struct PacketsView: View {
     @Environment(PacketCaptureModel.self) private var capture
     @Environment(AppModel.self) private var model
+    @Binding private var searchRequest: String?
     @State private var selection: UInt64?
     /// A throttled, freeze-on-selection snapshot of the live list, so a fast
     /// capture stream doesn't shift rows out from under a click or drop the
@@ -29,6 +30,10 @@ struct PacketsView: View {
     @State private var columns = TableColumnCustomization<PacketRow>()
     @AppStorage(Preferences.Key.showDomains.rawValue, store: SharedMetricsStore.sharedDefaults)
     private var showDomains = true
+
+    init(searchRequest: Binding<String?> = .constant(nil)) {
+        _searchRequest = searchRequest
+    }
 
     /// A packet summary with IPs swapped for domain names when the toggle is on.
     private func displaySummary(_ packet: PacketRow) -> String {
@@ -51,11 +56,20 @@ struct PacketsView: View {
     /// Matches a packet against the filter by process, protocol, or summary
     /// (which carries the addresses and ports).
     private func matches(_ packet: PacketRow, _ query: String) -> Bool {
-        let needle = query.lowercased()
-        if packet.processName.lowercased().contains(needle) { return true }
-        if packet.highestProtocol.lowercased().contains(needle) { return true }
-        if displaySummary(packet).lowercased().contains(needle) { return true }
-        return false
+        let terms = query
+            .lowercased()
+            .split(whereSeparator: \.isWhitespace)
+            .map(String.init)
+        guard !terms.isEmpty else { return true }
+
+        let fields = [
+            packet.processName.lowercased(),
+            packet.highestProtocol.lowercased(),
+            displaySummary(packet).lowercased()
+        ]
+        return terms.allSatisfy { term in
+            fields.contains { $0.contains(term) }
+        }
     }
 
     var body: some View {
@@ -69,7 +83,13 @@ struct PacketsView: View {
         .navigationTitle("Packets")
         .searchable(text: $search, placement: .toolbar, prompt: "Filter by process, protocol, or address")
         .toolbar { toolbarContent }
-        .onAppear { capture.refreshState() }
+        .onAppear {
+            capture.refreshState()
+            applySearchRequest(searchRequest)
+        }
+        .onChange(of: searchRequest) { _, newValue in
+            applySearchRequest(newValue)
+        }
         .task(id: selection) {
             // While a packet is selected, freeze the list (the id change restarts
             // this task and the guard stops it). Otherwise refresh about once a
@@ -93,6 +113,12 @@ struct PacketsView: View {
         .onChange(of: quickFilter) { _, _ in displayedPackets = sortedPackets }
         .onChange(of: sortOrder) { _, _ in displayedPackets = sortedPackets }
         .sheet(item: $followStream) { FollowStreamView(stream: $0) }
+    }
+
+    private func applySearchRequest(_ request: String?) {
+        guard let request, !request.isEmpty else { return }
+        search = request
+        searchRequest = nil
     }
 
     private var analyzer: some View {
