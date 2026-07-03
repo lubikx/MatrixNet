@@ -28,12 +28,33 @@ xcodebuild -scheme MatrixNet -configuration "$CONFIG" \
   -derivedDataPath "$DERIVED" \
   CODE_SIGNING_ALLOWED=NO build >/dev/null
 
+APP_ABS="$(cd "$(dirname "$APP")" && pwd)/$(basename "$APP")"
+APP_EXEC="$APP_ABS/Contents/MacOS/MatrixNet"
+
 echo "==> Signing with Developer ID + entitlements (local, un-notarized)"
 # Local timestamp=none: avoids contacting Apple's TSA; fine for a local launch,
 # NOT for distribution. The entitlement is what matters here — it makes the app
 # own its App Group container so no TCC prompt appears.
 TIMESTAMP=--timestamp=none ./scripts/sign.sh "$APP"
 
-echo "==> Launching $APP"
-open -n "$APP"
+echo "==> Launching $APP_ABS"
+open -n "$APP_ABS"
+sleep 3
+RUNNING=0
+while IFS= read -r PID; do
+  if [ "$(ps -p "$PID" -o comm=)" = "$APP_EXEC" ]; then
+    RUNNING=1
+    break
+  fi
+done < <(pgrep -x MatrixNet || true)
+
+if [ "$RUNNING" -ne 1 ]; then
+  echo "ERROR: launched MatrixNet is not running after smoke launch" >&2
+  LATEST_CRASH="$(ls -t "$HOME"/Library/Logs/DiagnosticReports/MatrixNet-*.ips 2>/dev/null | head -1 || true)"
+  if [ -n "$LATEST_CRASH" ]; then
+    echo "Latest crash report: $LATEST_CRASH" >&2
+    sed -n '1,80p' "$LATEST_CRASH" >&2
+  fi
+  exit 1
+fi
 echo "OK — launched a signed build; no 'access other apps data' prompt should appear."

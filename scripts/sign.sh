@@ -18,6 +18,7 @@ TS="${TIMESTAMP:---timestamp}"
 WIDGET="$APP/Contents/PlugIns/MatrixNetWidget.appex"
 HELPER="$APP/Contents/MacOS/MatrixNetHelper"
 SPARKLE="$APP/Contents/Frameworks/Sparkle.framework"
+TEAM_ID="4DUQGD879H"
 
 # Sparkle ships nested helpers (XPC services, the updater app, the Autoupdate
 # tool) that must each be signed inside-out with Hardened Runtime before the
@@ -33,6 +34,21 @@ if [ -d "$SPARKLE" ]; then
   codesign --force $TS --options runtime --sign "$IDENTITY" \
     "$SV/Autoupdate"
   codesign --force $TS --options runtime --sign "$IDENTITY" "$SPARKLE"
+fi
+
+# Debug builds created by recent Xcode versions put most application code in
+# loadable debug dylibs. They must carry the same Developer ID Team ID as the
+# launcher binary, otherwise dyld refuses to map them under Hardened Runtime.
+DEBUG_DYLIBS=()
+while IFS= read -r -d '' DYLIB; do
+  DEBUG_DYLIBS+=("$DYLIB")
+done < <(find "$APP" -path "*/Contents/MacOS/*.dylib" -type f -print0)
+
+if [ "${#DEBUG_DYLIBS[@]}" -gt 0 ]; then
+  echo "==> Signing debug support dylibs"
+  for DYLIB in "${DEBUG_DYLIBS[@]}"; do
+    codesign --force $TS --options runtime --sign "$IDENTITY" "$DYLIB"
+  done
 fi
 
 echo "==> Signing privileged helper"
@@ -51,14 +67,26 @@ codesign --force $TS --options runtime \
 echo "==> Verifying"
 codesign --verify --deep --strict --verbose=2 "$APP"
 
+if [ "${#DEBUG_DYLIBS[@]}" -gt 0 ]; then
+  echo "==> Verifying debug support dylib Team IDs"
+  for DYLIB in "${DEBUG_DYLIBS[@]}"; do
+    DYLIB_SIGNATURE="$(codesign -dvv "$DYLIB" 2>&1)"
+    if ! grep -Fq "TeamIdentifier=$TEAM_ID" <<< "$DYLIB_SIGNATURE"; then
+      echo "ERROR: $DYLIB is not signed with Team ID $TEAM_ID" >&2
+      grep -E "Signature=|TeamIdentifier=|Authority=" <<< "$DYLIB_SIGNATURE" >&2 || true
+      exit 1
+    fi
+  done
+fi
+
 # The widget is a sandboxed extension that reads live metrics from the shared App
 # Group container. If codesign drops the group from its entitlements the widget
 # silently shows no data, so assert the group survived signing.
 echo "==> Verifying widget App Group entitlement"
-if ! codesign -d --entitlements - "$WIDGET" 2>/dev/null \
-    | grep -q "4DUQGD879H.com.matrixreligio.matrixnet"; then
+WIDGET_ENTITLEMENTS="$(codesign -d --entitlements - "$WIDGET" 2>/dev/null)"
+if ! grep -Fq "$TEAM_ID.com.matrixreligio.matrixnet" <<< "$WIDGET_ENTITLEMENTS"; then
   echo "ERROR: widget is missing the App Group entitlement after signing" >&2
-  codesign -d --entitlements - "$WIDGET" 2>/dev/null | grep -A3 application-groups >&2 || true
+  grep -A3 application-groups <<< "$WIDGET_ENTITLEMENTS" >&2 || true
   exit 1
 fi
 
@@ -67,10 +95,10 @@ fi
 # other apps" TCC prompt to every user, on every launch. Assert it survived
 # signing so a dropped entitlement fails the build instead of shipping.
 echo "==> Verifying app App Group entitlement"
-if ! codesign -d --entitlements - "$APP" 2>/dev/null \
-    | grep -q "4DUQGD879H.com.matrixreligio.matrixnet"; then
+APP_ENTITLEMENTS="$(codesign -d --entitlements - "$APP" 2>/dev/null)"
+if ! grep -Fq "$TEAM_ID.com.matrixreligio.matrixnet" <<< "$APP_ENTITLEMENTS"; then
   echo "ERROR: app is missing the App Group entitlement after signing" >&2
-  codesign -d --entitlements - "$APP" 2>/dev/null | grep -A3 application-groups >&2 || true
+  grep -A3 application-groups <<< "$APP_ENTITLEMENTS" >&2 || true
   exit 1
 fi
 echo "OK"
