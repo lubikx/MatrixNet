@@ -7,6 +7,7 @@ import SwiftUI
 /// the busiest apps, and protocol/destination breakdowns.
 struct OverviewView: View {
     @Environment(AppModel.self) private var model
+    @Environment(PacketCaptureModel.self) private var capture
 
     var body: some View {
         ScrollView {
@@ -16,6 +17,7 @@ struct OverviewView: View {
                     inRate: model.throughputIn,
                     outRate: model.throughputOut
                 )
+                AttentionSummaryPanel(items: attentionItems)
                 kpiStrip
                 HStack(alignment: .top, spacing: 16) {
                     TopTalkersPanel(talkers: model.topTalkers)
@@ -32,6 +34,19 @@ struct OverviewView: View {
         }
         .navigationTitle("Overview")
         .background(.background)
+    }
+
+    private var attentionItems: [InteractionStatusItem] {
+        InteractionStatusSummary.build(
+            InteractionStatusInput(
+                activeCount: model.activeCount,
+                threatCount: model.threatCount,
+                dnsLeakCount: capture.dnsLeaks.count,
+                proxyShare: model.proxyShare,
+                isMonitoring: model.isMonitoring,
+                isCapturing: capture.isCapturing
+            )
+        )
     }
 
     private var kpiStrip: some View {
@@ -73,6 +88,108 @@ struct OverviewView: View {
                 detail: "of active",
                 tint: Theme.advisory
             )
+        }
+    }
+}
+
+// MARK: - Attention summary
+
+private struct AttentionSummaryPanel: View {
+    let items: [InteractionStatusItem]
+
+    private var isAllClear: Bool {
+        items.count == 1 && items.first?.id == .allClear
+    }
+
+    private var title: LocalizedStringKey {
+        isAllClear ? "All Clear" : "Needs Attention"
+    }
+
+    var body: some View {
+        Panel {
+            HStack(alignment: .firstTextBaseline) {
+                Text(title)
+                    .font(.headline)
+                Spacer()
+                if isAllClear {
+                    Image(systemName: "checkmark.circle.fill")
+                        .foregroundStyle(Theme.accent)
+                        .accessibilityHidden(true)
+                }
+            }
+
+            VStack(alignment: .leading, spacing: 8) {
+                ForEach(items) { item in
+                    HStack(spacing: 10) {
+                        Image(systemName: icon(for: item))
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(tint(for: item))
+                            .frame(width: 18)
+                            .accessibilityHidden(true)
+
+                        Text(label(for: item))
+                            .font(.callout)
+                            .foregroundStyle(item.id == .allClear ? .secondary : .primary)
+
+                        Spacer(minLength: 12)
+
+                        if let count = item.count {
+                            Text(verbatim: "\(count)")
+                                .font(Theme.mono(12, weight: .semibold))
+                                .monospacedDigit()
+                                .foregroundStyle(tint(for: item))
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 3)
+                                .background(
+                                    tint(for: item).opacity(0.12),
+                                    in: Capsule()
+                                )
+                        }
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+            }
+        }
+    }
+
+    private func label(for item: InteractionStatusItem) -> LocalizedStringKey {
+        switch item.id {
+        case .threats:
+            "Threat destinations"
+        case .dnsLeaks:
+            "DNS leaks"
+        case .proxyMetering:
+            "Proxy traffic needs packet capture for byte volume."
+        case .monitoringPaused:
+            "Monitoring is paused."
+        case .allClear:
+            "No urgent network issues detected."
+        }
+    }
+
+    private func icon(for item: InteractionStatusItem) -> String {
+        switch item.id {
+        case .threats:
+            "exclamationmark.triangle.fill"
+        case .dnsLeaks:
+            "drop.fill"
+        case .proxyMetering:
+            "link"
+        case .monitoringPaused:
+            "pause.circle.fill"
+        case .allClear:
+            "checkmark.circle.fill"
+        }
+    }
+
+    private func tint(for item: InteractionStatusItem) -> Color {
+        switch item.severity {
+        case .danger:
+            Theme.danger
+        case .advisory:
+            Theme.advisory
+        case .info:
+            item.id == .allClear ? Theme.accent : Color.secondary
         }
     }
 }
