@@ -76,19 +76,72 @@ def check(path: str) -> list[str]:
     return problems
 
 
+def _static_segments(literal: str) -> list[str]:
+    """The literal's static text split around ``\\(…)`` interpolations.
+
+    Interpolation bodies may nest parentheses (``\\(f(x))``), so spans are
+    tracked with a depth counter rather than a regex. The returned list always
+    has one more element than the number of interpolations; segments may be
+    empty (leading/adjacent interpolations).
+    """
+    segments: list[str] = []
+    current = ""
+    index = 0
+    while index < len(literal):
+        if literal.startswith("\\(", index):
+            segments.append(current)
+            current = ""
+            depth = 1
+            index += 2
+            while index < len(literal) and depth:
+                if literal[index] == "(":
+                    depth += 1
+                elif literal[index] == ")":
+                    depth -= 1
+                index += 1
+        else:
+            current += literal[index]
+            index += 1
+    segments.append(current)
+    return segments
+
+
 def _key_present(literal: str, keys: set) -> bool:
     """Whether a source literal maps to a catalog key.
 
     Exact match, or — for interpolated literals like ``"…for \\(n) days"`` whose
-    catalog form is ``"…for %lld days"`` — a catalog key sharing the literal
-    prefix before the first interpolation and carrying a printf placeholder.
+    catalog form is ``"…for %lld days"`` — a catalog key that carries a printf
+    placeholder and contains every static segment of the literal, in order,
+    anchored at whichever end of the literal is static. A prefix-only check
+    would degenerate to "any key with a %" for interpolation-leading literals
+    like ``"\\(count) records"``, which is why segments are matched instead.
     """
     if literal in keys:
         return True
-    if "\\(" in literal:
-        prefix = literal.split("\\(")[0]
-        return any(k.startswith(prefix) and "%" in k for k in keys)
-    return False
+    if "\\(" not in literal:
+        return False
+
+    segments = _static_segments(literal)
+    non_empty = [segment for segment in segments if segment]
+    if not non_empty:
+        return True  # pure interpolation ("\(x)") — verbatim content, no key of its own
+
+    def matches(key: str) -> bool:
+        if "%" not in key:
+            return False
+        if segments[0] and not key.startswith(segments[0]):
+            return False
+        if segments[-1] and not key.endswith(segments[-1]):
+            return False
+        position = 0
+        for segment in non_empty:
+            found = key.find(segment, position)
+            if found < 0:
+                return False
+            position = found + len(segment)
+        return True
+
+    return any(matches(key) for key in keys)
 
 
 def _swift_multiline_key(body: str) -> str:
@@ -124,7 +177,7 @@ def check_code_references(keys: set) -> list[str]:
             for pattern in _SINGLE_LINE_PATTERNS:
                 for match in pattern.finditer(content):
                     literal = match.group(1)
-                    if not literal or literal.isspace() or literal.startswith("\\("):
+                    if not literal or literal.isspace():
                         continue
                     found.append((match.start(), literal))
             for match in _MULTILINE_PATTERN.finditer(content):
