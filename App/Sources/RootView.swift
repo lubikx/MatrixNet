@@ -1,3 +1,4 @@
+import MatrixNetModel
 import SwiftUI
 
 /// Top-level navigation: a calm sidebar of sections beside the detail content.
@@ -51,7 +52,11 @@ struct RootView: View {
                     .tag(section)
             }
             .navigationSplitViewColumnWidth(min: 180, ideal: 200, max: 240)
-            .safeAreaInset(edge: .bottom) { MonitorStatusBar() }
+            .safeAreaInset(edge: .bottom) {
+                MonitorStatusBar {
+                    selection = .packets
+                }
+            }
         } detail: {
             switch selection {
             case .overview: OverviewView()
@@ -73,24 +78,202 @@ struct RootView: View {
 /// Footer in the sidebar showing whether passive monitoring is live.
 private struct MonitorStatusBar: View {
     @Environment(AppModel.self) private var model
+    @Environment(PacketCaptureModel.self) private var capture
+    @State private var isShowingStatus = false
+
+    let openPackets: () -> Void
 
     var body: some View {
+        Button {
+            isShowingStatus.toggle()
+        } label: {
+            compactStatus
+        }
+        .buttonStyle(.plain)
+        .background(.bar)
+        .popover(isPresented: $isShowingStatus, arrowEdge: .bottom) {
+            MonitoringStatusPopover(entries: entries) {
+                isShowingStatus = false
+                openPackets()
+            }
+        }
+        .accessibilityLabel("Status")
+    }
+
+    private var compactStatus: some View {
         HStack(spacing: 8) {
             Circle()
-                .fill(model.isMonitoring ? Theme.accent : Color.secondary)
+                .fill(compactDotColor)
                 .frame(width: 8, height: 8)
-                .shadow(color: model.isMonitoring ? Theme.accent.opacity(0.6) : .clear, radius: 4)
+                .shadow(color: compactDotColor.opacity(model.isMonitoring || !capture.dnsLeaks.isEmpty ? 0.55 : 0), radius: 4)
             Text(model.isMonitoring ? LocalizedStringKey("Monitoring") : LocalizedStringKey("Paused"))
                 .font(.caption)
                 .foregroundStyle(.secondary)
             Spacer()
-            Text("\(model.activeCount) active")
-                .font(Theme.mono(11))
-                .foregroundStyle(.secondary)
-                .monospacedDigit()
+            HStack(spacing: 4) {
+                Text(model.activeCount, format: .number)
+                    .font(Theme.mono(11))
+                    .monospacedDigit()
+                Text("active")
+                    .font(.caption2)
+            }
+            .foregroundStyle(.secondary)
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
-        .background(.bar)
+        .frame(maxWidth: .infinity)
+        .contentShape(Rectangle())
+    }
+
+    private var compactDotColor: Color {
+        if !capture.dnsLeaks.isEmpty {
+            return Theme.danger
+        }
+        return model.isMonitoring ? Theme.accent : Color.secondary
+    }
+
+    private var entries: [MonitoringStatusEntry] {
+        MonitoringStatusSummary.build(
+            isMonitoring: model.isMonitoring,
+            activeCount: model.activeCount,
+            helperReady: capture.helperState == .enabled,
+            isCapturing: capture.isCapturing,
+            dnsLeakCount: capture.dnsLeaks.count
+        )
+    }
+}
+
+private struct MonitoringStatusPopover: View {
+    let entries: [MonitoringStatusEntry]
+    let openPackets: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text("Status")
+                    .font(.headline)
+                Spacer()
+                statusBadge
+            }
+
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(entries) { entry in
+                    MonitoringStatusRow(entry: entry)
+                    if entry.id != entries.last?.id {
+                        Divider()
+                            .padding(.leading, 28)
+                    }
+                }
+            }
+
+            Divider()
+
+            Button {
+                openPackets()
+            } label: {
+                Label("Open Packets", systemImage: "scope")
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .buttonStyle(.borderless)
+        }
+        .padding(14)
+        .frame(width: 240, alignment: .leading)
+    }
+
+    private var statusBadge: some View {
+        let severity = MonitoringStatusSummary.worstSeverity(entries)
+        return Image(systemName: severity == .danger ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
+            .foregroundStyle(tint(for: severity))
+            .accessibilityHidden(true)
+    }
+
+    private func tint(for severity: MonitoringStatusSeverity) -> Color {
+        switch severity {
+        case .ok: Theme.accent
+        case .info: Color.secondary
+        case .advisory: Theme.advisory
+        case .danger: Theme.danger
+        }
+    }
+}
+
+private struct MonitoringStatusRow: View {
+    let entry: MonitoringStatusEntry
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: icon)
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(tint)
+                .frame(width: 18)
+                .accessibilityHidden(true)
+
+            Text(label)
+                .font(.callout)
+                .lineLimit(1)
+
+            Spacer(minLength: 12)
+
+            value
+                .font(.caption.weight(.medium))
+                .foregroundStyle(valueTint)
+                .lineLimit(1)
+        }
+        .padding(.vertical, 8)
+    }
+
+    private var label: LocalizedStringKey {
+        switch entry.id {
+        case .passiveMonitor: "Passive Monitor"
+        case .packetCapture: "Packet Capture"
+        case .helper: "Helper"
+        case .dnsLeaks: "DNS Leaks"
+        case .activeConnections: "Active Connections"
+        }
+    }
+
+    @ViewBuilder
+    private var value: some View {
+        switch entry.id {
+        case .helper:
+            if entry.isActive {
+                Text("Ready")
+            } else {
+                Text("Not Ready")
+            }
+        case .dnsLeaks, .activeConnections:
+            Text(entry.count ?? 0, format: .number)
+                .font(Theme.mono(11, weight: .semibold))
+                .monospacedDigit()
+        case .passiveMonitor, .packetCapture:
+            if entry.isActive {
+                Text("On")
+            } else {
+                Text("Off")
+            }
+        }
+    }
+
+    private var icon: String {
+        switch entry.id {
+        case .passiveMonitor: "dot.radiowaves.left.and.right"
+        case .packetCapture: "scope"
+        case .helper: "gearshape"
+        case .dnsLeaks: entry.isActive ? "exclamationmark.triangle.fill" : "checkmark.circle.fill"
+        case .activeConnections: "point.3.connected.trianglepath.dotted"
+        }
+    }
+
+    private var tint: Color {
+        switch entry.severity {
+        case .ok: Theme.accent
+        case .info: Color.secondary
+        case .advisory: Theme.advisory
+        case .danger: Theme.danger
+        }
+    }
+
+    private var valueTint: Color {
+        entry.severity == .danger ? Theme.danger : Color.secondary
     }
 }

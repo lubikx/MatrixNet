@@ -53,3 +53,14 @@ README filename warning: Simplified Chinese README is `README.zh-CN.md`; String 
 | Task 6 Watchpoint Templates | High upload | Watchpoint template menu item and default rule name for upload-rate alerts. | Hoher Upload | Subida alta | Téléversement élevé | 高アップロード | 높은 업로드 | 高上传 | 高上傳 | yes |
 | Task 6 Watchpoint Templates | Custom watchpoint | Watchpoint template menu item for the existing custom/default rule. | Benutzerdefinierter Beobachtungspunkt | Punto de control personalizado | Point de surveillance personnalisé | カスタムウォッチポイント | 사용자 지정 워치포인트 | 自定义观察点 | 自訂觀察點 | yes |
 | Task 6 Watchpoint Templates | Template | Menu section header for watchpoint template choices. | Vorlage | Plantilla | Modèle | テンプレート | 템플릿 | 模板 | 範本 | yes |
+| Task 7 Sidebar Status Center | Status | Sidebar status center popover title. | Status | Estado | État | 状態 | 상태 | 状态 | 狀態 | yes |
+| Task 7 Sidebar Status Center | Passive Monitor | Sidebar status center row label for passive connection monitoring. | Passive Überwachung | Monitor pasivo | Surveillance passive | パッシブモニター | 수동 모니터 | 被动监控 | 被動監控 | yes |
+| Task 7 Sidebar Status Center | Packet Capture | Sidebar status center row label for privileged packet capture. | Paketerfassung | Captura de paquetes | Capture de paquets | パケットキャプチャ | 패킷 캡처 | 数据包捕获 | 封包擷取 | yes |
+| Task 7 Sidebar Status Center | Helper | Sidebar status center row label for privileged helper readiness. | Helfer | Asistente | Assistant | ヘルパー | 도우미 | Helper | Helper | yes |
+| Task 7 Sidebar Status Center | DNS Leaks | Sidebar status center row label for DNS leak count. | DNS-Lecks | Fugas de DNS | Fuites DNS | DNSリーク | DNS 누출 | DNS 泄漏 | DNS 洩漏 | yes |
+| Task 7 Sidebar Status Center | Active Connections | Sidebar status center row label for the current active connection count. | Aktive Verbindungen | Conexiones activas | Connexions actives | アクティブな接続 | 활성 연결 | 活跃连接 | 作用中連線 | yes |
+| Task 7 Sidebar Status Center | Ready | Sidebar status center value when helper is ready. | Bereit | Listo | Prêt | 準備完了 | 준비됨 | 已就绪 | 已就緒 | yes |
+| Task 7 Sidebar Status Center | Not Ready | Sidebar status center value when helper is unavailable or needs approval. | Nicht bereit | No listo | Pas prêt | 未準備 | 준비 안 됨 | 未就绪 | 未就緒 | yes |
+| Task 7 Sidebar Status Center | On | Sidebar status center value when a service is active. | Ein | Activado | Activé | オン | 켜짐 | 开启 | 開啟 | yes |
+| Task 7 Sidebar Status Center | Off | Sidebar status center value when a service is inactive. | Aus | Desactivado | Désactivé | オフ | 꺼짐 | 关闭 | 關閉 | yes |
+| Task 7 Sidebar Status Center | Open Packets | Sidebar status center action that switches to the Packets view. | Pakete öffnen | Abrir paquetes | Ouvrir les paquets | パケットを開く | 패킷 열기 | 打开数据包 | 開啟封包 | yes |
