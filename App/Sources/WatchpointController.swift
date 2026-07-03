@@ -80,7 +80,7 @@ final class WatchpointController {
             let event = WatchpointEvent(
                 app: entry.app,
                 trigger: .highUpload,
-                detail: String(format: "%.1f MB/min", mbPerMin),
+                detail: String(format: String(localized: "%.1f MB/min"), mbPerMin),
                 uploadMbPerMin: mbPerMin
             )
             perform(engine.evaluate(event, rules: rules, now: now))

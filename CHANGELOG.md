@@ -8,6 +8,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 > This project follows [Semantic Versioning](https://semver.org): **MAJOR** for
 > incompatible changes, **MINOR** for new features, **PATCH** for bug fixes.
 
+## [1.9.2] - 2026-07-03
+
+### Fixed
+- **Untranslated UI strings now localize.** A handful of controls carried string
+  keys that were never added to the String Catalog, so they rendered in English
+  in every language: the **Done** button in the Follow Stream and Weekly Report
+  sheets, the **View** picker in Usage, and the **MB/min** unit next to a
+  high-upload watchpoint's threshold. The high-upload notification's `MB/min`
+  readout is localized to match. All four are now translated into the seven
+  supported languages.
+
+### Changed
+- The localization CI check (`scripts/check-localizations.py`) now also fails
+  when source references a `LocalizedStringKey` that is absent from every
+  catalog — the exact gap that let the strings above ship untranslated. It
+  previously verified only that catalogued keys were fully translated.
+
 ## [1.9.1] - 2026-07-03
 
 ### Fixed
