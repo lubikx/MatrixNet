@@ -207,8 +207,10 @@ public final class AppModel {
                 let observed = await aggregator.hostnameSnapshot()
                 let hostnames = reverseDNS.merging(observed) { _, exact in exact }
                 // Keep proxy/tunnel state current so the proxy share reflects a
-                // VPN/proxy toggled on or off mid-session (cheap SC reads).
-                ProxyInfo.refresh()
+                // VPN/proxy toggled on or off mid-session. Awaited off-main:
+                // the routing-socket lookup inside must not stall this tick's
+                // main-actor context if a reply goes missing.
+                await ProxyInfo.refreshAsync()
                 self?.publish(snapshot, hostnames: hostnames, session: session, apps: apps)
                 await self?.flushUsage(now: Date())
                 await self?.flushFingerprints(now: Date())

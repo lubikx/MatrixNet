@@ -13,12 +13,15 @@ import Foundation
 /// (Loon/Surge) and manual split-default cases.
 enum RouteResolver {
     /// The interface a packet to `address` would leave through, or `nil` if the
-    /// query fails. Non-blocking: the routing socket has a short receive timeout.
+    /// query fails. Blocking but bounded: the kernel answers an RTM_GET
+    /// synchronously during `write`, so `read` normally returns immediately; a
+    /// lost reply (route-table churn, ENOBUFS) is cut off by the 250 ms receive
+    /// timeout. Call from a background queue — see `ProxyInfo.refreshAsync()`.
     static func egressInterface(forIPv4 address: String) -> String? {
         let sock = socket(PF_ROUTE, SOCK_RAW, AF_INET)
         guard sock >= 0 else { return nil }
         defer { close(sock) }
-        var timeout = timeval(tv_sec: 1, tv_usec: 0)
+        var timeout = timeval(tv_sec: 0, tv_usec: 250_000)
         setsockopt(sock, SOL_SOCKET, SO_RCVTIMEO, &timeout, socklen_t(MemoryLayout<timeval>.size))
 
         var dest = sockaddr_in()

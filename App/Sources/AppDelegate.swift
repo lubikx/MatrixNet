@@ -32,7 +32,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         watchpoints.onSaveRecording = { [weak capture] in capture?.saveFlightRecording() }
         watchpoints.onRunShortcut = { ShortcutRunner.run($0) }
         model.start()
-        ProxyInfo.refresh()
+        // Off-main: the first touch also runs ProxyInfo's storage initialiser
+        // (a route lookup), so launch never waits on the routing socket.
+        Task { await ProxyInfo.refreshAsync() }
         Task.detached(priority: .background) { await GeoIP.updateIfNeeded() }
         Task.detached(priority: .background) { await ASN.updateIfNeeded() }
         Task.detached(priority: .background) { await Threat.updateIfNeeded() }

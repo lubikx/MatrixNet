@@ -63,13 +63,34 @@ enum ProxyInfo {
         storage.isSystemTunneled
     }
 
-    /// Re-reads the system proxy settings and default-route tunnel state (cheap;
-    /// safe to call periodically so toggling the VPN/proxy is reflected).
+    /// Serialises proxy/route re-reads off the caller's thread: the
+    /// routing-socket lookup inside `defaultRouteIsTunnel()` blocks up to its
+    /// receive timeout when a reply goes missing, which must never stall the
+    /// per-second main-actor tick.
+    private static let refreshQueue = DispatchQueue(
+        label: "com.matrixreligio.matrixnet.proxy-refresh", qos: .utility
+    )
+
+    /// Re-reads the system proxy settings and default-route tunnel state
+    /// (safe to call periodically so toggling the VPN/proxy is reflected).
+    /// Runs synchronously; prefer `refreshAsync()` from the main actor — the
+    /// route lookup can block briefly (bounded by its receive timeout).
     static func refresh() {
         storage.replace(
             with: ProxyDetector(proxyEndpoints: systemProxyEndpoints()),
             systemTunneled: defaultRouteIsTunnel()
         )
+    }
+
+    /// `refresh()` hopped onto a background queue, so a slow routing-socket
+    /// reply can't stall the caller.
+    static func refreshAsync() async {
+        await withCheckedContinuation { continuation in
+            refreshQueue.async {
+                refresh()
+                continuation.resume()
+            }
+        }
     }
 
     /// Whether internet-bound traffic egresses through a tunnel interface
