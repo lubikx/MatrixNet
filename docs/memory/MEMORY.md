@@ -1,0 +1,2 @@
+- [Local macOS build](matrixnet_local_build.md) - Sparkle artifact download recovery.
+- [Encryption regression fixtures](matrixnet_encryption_tests.md) - QUIC and OpenSSH fixtures and native UI verification.

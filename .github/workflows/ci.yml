@@ -54,6 +54,10 @@ jobs:
           xcodebuild -scheme MatrixNet -configuration Debug \
             -derivedDataPath DerivedData \
             CODE_SIGNING_ALLOWED=NO build
+      - name: Test native encryption view and capture delivery
+        run: |
+          xcodebuild -scheme MatrixNetEncryptionTests -destination 'platform=macOS' \
+            -derivedDataPath DerivedData CODE_SIGNING_ALLOWED=NO test
 
   lint:
     name: Lint & Format
@@ -65,10 +69,16 @@ jobs:
         # and warns on every invocation. Untap it so the logs stay clean.
         run: |
           brew untap aws/tap 2>/dev/null || true
-          brew install swiftlint swiftformat
+          brew install swiftlint
+          # Match the formatter used by the existing source tree.
+          cd "$RUNNER_TEMP"
+          curl --fail --location --retry 3 -o swiftformat.zip \
+            https://github.com/nicklockwood/SwiftFormat/releases/download/0.61.1/swiftformat.zip
+          echo 'b990400779aceb7d7020796eb9ba814d4480543f671d38fc0ff48cb72f04c584  swiftformat.zip' | shasum -a 256 -c -
+          unzip -q swiftformat.zip swiftformat
       - name: SwiftLint (strict, warnings are errors)
         run: swiftlint lint --strict
       - name: SwiftFormat (lint mode)
-        run: swiftformat --lint .
+        run: '"$RUNNER_TEMP/swiftformat" --lint .'
       - name: Localization coverage (every string in all languages)
         run: python3 scripts/check-localizations.py

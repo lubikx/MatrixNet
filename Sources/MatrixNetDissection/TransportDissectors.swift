@@ -112,7 +112,8 @@ enum UDPDissector {
             destinationPort: destinationPort,
             payloadOffset: start + headerLength,
             payloadEnd: max(start + headerLength, datagramEnd),
-            tcpSegment: nil
+            tcpSegment: nil,
+            completeDatagram: Int(length) >= headerLength && start + Int(length) <= segmentEnd
         )
     }
 }

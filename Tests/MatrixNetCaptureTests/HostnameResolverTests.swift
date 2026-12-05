@@ -89,12 +89,10 @@ struct HostnameResolverTests {
         }
         let target = try #require(IPAddress("9.9.9.9"))
         await resolver.resolveIfNeeded([target, target, target])
-        try await Task.sleep(for: .milliseconds(50))
+        try #require(await poll { await resolver.snapshot()[target] == "dns9" })
         // Already cached: a second round must not look up again.
         await resolver.resolveIfNeeded([target])
-        try await Task.sleep(for: .milliseconds(30))
-        #expect(counter.value == 1)
-        #expect(await resolver.snapshot()[target] == "dns9")
+        #expect(await stays { counter.value == 1 })
     }
 }
 

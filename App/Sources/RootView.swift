@@ -13,6 +13,7 @@ struct RootView: View {
         case connections
         case map
         case packets
+        case encryption
         case lan
         case history
 
@@ -27,6 +28,7 @@ struct RootView: View {
             case .connections: "Connections"
             case .map: "Map"
             case .packets: "Packets"
+            case .encryption: "Encryption"
             case .lan: "Local Network"
             case .history: "History"
             }
@@ -39,6 +41,7 @@ struct RootView: View {
             case .connections: "point.3.connected.trianglepath.dotted"
             case .map: "globe"
             case .packets: "scope"
+            case .encryption: "checkmark.shield"
             case .lan: "wifi.router"
             case .history: "clock.arrow.circlepath"
             }
@@ -68,10 +71,22 @@ struct RootView: View {
                 }
             case .map: GlobeView()
             case .packets: PacketsView(searchRequest: $packetSearchRequest)
+            case .encryption: EncryptionView { selection = .packets }
             case .lan: LANView()
             case .history: HistoryView()
             }
         }
+    }
+}
+
+private struct EncryptionView: View {
+    @Environment(PacketCaptureModel.self) private var capture
+    let openPackets: () -> Void
+
+    var body: some View {
+        EncryptionReportView(
+            observations: capture.encryptionObservations, isCapturing: capture.isCapturing, openPackets: openPackets
+        )
     }
 }
 

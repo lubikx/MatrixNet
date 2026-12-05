@@ -71,7 +71,8 @@ enum IPv4Dissector {
             payloadOffset: start + headerLength,
             payloadEnd: payloadEnd,
             source: source,
-            destination: destination
+            destination: destination,
+            isFragment: flagsAndFragment & 0x3FFF != 0
         )
     }
 
