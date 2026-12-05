@@ -163,3 +163,26 @@ targets:
         CFBundleLocalizations: [en, zh-Hans, zh-Hant, ja, ko, fr, de, es]
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
+
+  MatrixNetEncryptionTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - App/Tests
+      - App/Sources/CaptureBatchReceiver.swift
+      - App/Sources/DesignSystem.swift
+      - App/Sources/EncryptionView.swift
+    dependencies:
+      - package: MatrixNetCore
+        product: MatrixNetModel
+      - package: MatrixNetCore
+        product: MatrixNetDissection
+      - package: MatrixNetCore
+        product: MatrixNetXPC
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: com.matrixreligio.matrixnet.encryption-tests
+    scheme:
+      testTargets:
+        - MatrixNetEncryptionTests

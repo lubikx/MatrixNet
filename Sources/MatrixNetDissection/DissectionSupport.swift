@@ -21,6 +21,7 @@ struct NetworkLayerResult {
     let payloadEnd: Int
     let source: IPAddress
     let destination: IPAddress
+    var isFragment = false
 }
 
 /// Intermediate result of dissecting a transport layer.
@@ -37,6 +38,7 @@ struct TransportLayerResult {
     let payloadEnd: Int
     /// The structured TCP fields, when the transport is TCP (nil for UDP).
     let tcpSegment: TCPSegment?
+    var completeDatagram = true
 }
 
 enum HexFormat {

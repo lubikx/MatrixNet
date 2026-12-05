@@ -44,7 +44,7 @@ public struct PacketDissector: Sendable {
         layers.append(network.node)
 
         let proto = TransportProtocol(ipProtocolNumber: network.ipProtocol)
-        guard let transport = parseTransportLayer(
+        guard !network.isFragment, let transport = parseTransportLayer(
             bytes,
             proto: proto,
             at: network.payloadOffset,
@@ -79,12 +79,11 @@ public struct PacketDissector: Sendable {
         // when explicitly requested (the live stream needs neither and would pay
         // for the copy). TCP only — reassembly is sequence-based; a UDP "stream"
         // has no ordering.
-        var applicationPayload: [UInt8]?
-        if detailed || carvePayload, proto == .tcp {
-            let start = transport.payloadOffset
-            let end = min(transport.payloadEnd, bytes.count)
-            if start < end { applicationPayload = Array(bytes[start ..< end]) }
-        }
+        let start = transport.payloadOffset
+        let end = min(transport.payloadEnd, bytes.count)
+        let payloadRange = start < end && transport.completeDatagram ? start ..< end : nil
+        let applicationPayload = (detailed || carvePayload) && proto == .tcp
+            ? payloadRange.map { Array(bytes[$0]) } : nil
 
         return DissectedPacket(
             layers: layers,
@@ -93,7 +92,8 @@ public struct PacketDissector: Sendable {
             hostnames: hostnames,
             tlsClientFingerprint: tlsClientFingerprint,
             tcpSegment: transport.tcpSegment,
-            applicationPayload: applicationPayload
+            applicationPayload: applicationPayload,
+            transportPayloadRange: payloadRange
         )
     }
 
@@ -131,8 +131,8 @@ public struct PacketDissector: Sendable {
             // and the user-facing host is what was asked for.
             let queriedName = dns.message.questions.first.flatMap { HostnameNormalizer.normalize($0.name) }
             let hostnames = dns.message.answers.compactMap { answer -> HostnameObservation? in
-                guard let ip = answer.ip else { return nil }
-                guard let name = queriedName ?? HostnameNormalizer.normalize(answer.name) else { return nil }
+                guard let ip = answer.ip,
+                      let name = queriedName ?? HostnameNormalizer.normalize(answer.name) else { return nil }
                 return HostnameObservation(ip: ip, name: name)
             }
             return ApplicationLayer(node: dns.node, hostnames: hostnames, fingerprint: nil)

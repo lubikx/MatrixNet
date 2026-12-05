@@ -79,6 +79,9 @@ public struct DissectedPacket: Sendable {
     /// detailed path so Follow Stream can reassemble a conversation; `nil` on
     /// the fast live path and for payload-less segments (pure ACKs).
     public let applicationPayload: [UInt8]?
+    /// Bounds in the original frame, excluding link padding. Capture analyzers
+    /// can inspect handshake prefixes without copying every application payload.
+    public let transportPayloadRange: Range<Int>?
 
     public init(
         layers: [DissectionNode],
@@ -87,7 +90,8 @@ public struct DissectedPacket: Sendable {
         hostnames: [HostnameObservation] = [],
         tlsClientFingerprint: String? = nil,
         tcpSegment: TCPSegment? = nil,
-        applicationPayload: [UInt8]? = nil
+        applicationPayload: [UInt8]? = nil,
+        transportPayloadRange: Range<Int>? = nil
     ) {
         self.layers = layers
         self.fiveTuple = fiveTuple
@@ -96,6 +100,7 @@ public struct DissectedPacket: Sendable {
         self.tlsClientFingerprint = tlsClientFingerprint
         self.tcpSegment = tcpSegment
         self.applicationPayload = applicationPayload
+        self.transportPayloadRange = transportPayloadRange
     }
 
     /// The chain of short protocol names, e.g. `["Ethernet", "IPv4", "TCP"]`.

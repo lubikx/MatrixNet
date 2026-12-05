@@ -22,16 +22,16 @@ enum QUICInitialCrypto {
     ]
 
     /// The client key, IV, and header-protection key for a given DCID.
-    static func initialSecrets(dcid: [UInt8]) -> QUICKeys {
+    static func initialSecrets(dcid: [UInt8], server: Bool = false) -> QUICKeys {
         let prk = HKDF<SHA256>.extract(
             inputKeyMaterial: SymmetricKey(data: Data(dcid)),
             salt: Data(v1Salt)
         )
-        let clientSecret = HKDFExpandLabel.derive(secret: prk, label: "client in", length: 32)
+        let secret = HKDFExpandLabel.derive(secret: prk, label: server ? "server in" : "client in", length: 32)
         return QUICKeys(
-            key: HKDFExpandLabel.derive(secret: clientSecret, label: "quic key", length: 16),
-            iv: HKDFExpandLabel.derive(secret: clientSecret, label: "quic iv", length: 12),
-            hp: HKDFExpandLabel.derive(secret: clientSecret, label: "quic hp", length: 16)
+            key: HKDFExpandLabel.derive(secret: secret, label: "quic key", length: 16),
+            iv: HKDFExpandLabel.derive(secret: secret, label: "quic iv", length: 12),
+            hp: HKDFExpandLabel.derive(secret: secret, label: "quic hp", length: 16)
         )
     }
 
@@ -70,16 +70,19 @@ enum QUICInitialCrypto {
     /// public DCID-derived secret, never a handshake secret.
     static func decryptInitial(_ packet: [UInt8]) -> [UInt8]? {
         guard let header = QUICInitial.parse(packet), header.version == 1 else { return nil }
-        let keys = initialSecrets(dcid: header.dcid)
+        return decryptInitial(packet, header: header, keys: initialSecrets(dcid: header.dcid))
+    }
+
+    static func decryptInitial(_ packet: [UInt8], header: QUICInitial, keys: QUICKeys) -> [UInt8]? {
         let sampleStart = header.pnOffset + 4
-        guard sampleStart + 16 <= packet.count else { return nil }
+        let payloadEnd = header.pnOffset + header.length
+        guard sampleStart + 16 <= payloadEnd, payloadEnd <= packet.count else { return nil }
         let mask = headerProtectionMask(hp: keys.hp, sample: Array(packet[sampleStart ..< sampleStart + 16]))
 
         let firstByte = packet[0] ^ (mask[0] & 0x0F)
         let pnLength = Int(firstByte & 0x03) + 1
         let payloadStart = header.pnOffset + pnLength
-        let payloadEnd = header.pnOffset + header.length
-        guard payloadStart <= packet.count, payloadEnd <= packet.count, payloadEnd - payloadStart >= 16 else {
+        guard firstByte & 0x0C == 0, payloadEnd - payloadStart >= 16 else {
             return nil
         }
 

@@ -34,7 +34,7 @@ struct PacketRow: Identifiable {
 /// Entirely opt-in — the connection monitor works without any of this.
 @MainActor
 @Observable
-final class PacketCaptureModel: NSObject, CaptureClient, @unchecked Sendable {
+final class PacketCaptureModel: NSObject, @unchecked Sendable {
     enum HelperState: Equatable {
         case notRegistered
         case requiresApproval
@@ -50,6 +50,8 @@ final class PacketCaptureModel: NSObject, CaptureClient, @unchecked Sendable {
     private var isStarting = false
     private(set) var lastError: String?
     private(set) var packets: [PacketRow] = []
+    private(set) var encryptionObservations: [EncryptionObservation] = []
+    private var captureSession: UUID?
 
     /// Apps currently observed leaking cleartext DNS past the system tunnel,
     /// keyed by app + destination + interface (most-recent wins). Populated
@@ -70,12 +72,6 @@ final class PacketCaptureModel: NSObject, CaptureClient, @unchecked Sendable {
     private var connection: NSXPCConnection?
     private var nextID: UInt64 = 0
     private let maxPackets = 5000
-    /// Caches full process names resolved from a PID, since the per-packet PKTAP
-    /// `comm` field is capped at 16 characters by the kernel. Keyed by PID but
-    /// validated by process start time, so a reused PID never serves the previous
-    /// process's name.
-    private var processNameCache: [Int32: (start: UInt64, name: String)] = [:]
-
     /// Refreshes the helper registration state from the system.
     func refreshState() {
         switch daemon.status {
@@ -133,7 +129,7 @@ final class PacketCaptureModel: NSObject, CaptureClient, @unchecked Sendable {
         let connection = NSXPCConnection(machServiceName: CaptureXPC.machServiceName, options: .privileged)
         connection.remoteObjectInterface = NSXPCInterface(with: CaptureControl.self)
         connection.exportedInterface = NSXPCInterface(with: CaptureClient.self)
-        connection.exportedObject = self
+        connection.exportedObject = makeBatchReceiver()
         connection.invalidationHandler = { [weak self, weak connection] in
             Task { @MainActor in
                 guard let self, self.connection === connection else { return }
@@ -159,7 +155,23 @@ final class PacketCaptureModel: NSObject, CaptureClient, @unchecked Sendable {
         }
         connection.resume()
         self.connection = connection
+        requestCapture(on: connection)
+    }
 
+    private func makeBatchReceiver() -> CaptureBatchReceiver {
+        let session = UUID()
+        captureSession = session
+        encryptionObservations = []
+        return CaptureBatchReceiver { [weak self] rows, names, observations in
+            guard let self, captureSession == session else { return }
+            if let observations {
+                encryptionObservations = observations
+            }
+            append(rows, names: names)
+        }
+    }
+
+    private func requestCapture(on connection: NSXPCConnection) {
         // Both closures guard on `self.connection === connection` (matching the
         // invalidation/interruption handlers above): a reply from a connection
         // that has since been replaced must not overwrite the current session's
@@ -169,11 +181,13 @@ final class PacketCaptureModel: NSObject, CaptureClient, @unchecked Sendable {
                 guard let self, self.connection === connection else { return }
                 self.isStarting = false
                 self.isCapturing = false
+                self.captureSession = nil
                 self.lastError = error.localizedDescription
             }
         } as? CaptureControl
         guard let proxy else {
             isStarting = false
+            captureSession = nil
             return
         }
         proxy.startCapture(bpfFilter: nil) { [weak self, weak connection] success, error in
@@ -183,8 +197,13 @@ final class PacketCaptureModel: NSObject, CaptureClient, @unchecked Sendable {
                 self.isCapturing = success
                 // The app-traffic source flips to the packet overlay on success;
                 // drop upload baselines so the switch isn't read as a spike.
-                if success { self.watchpoints?.resetUploadBaseline() }
-                if !success { self.lastError = error ?? "Capture failed to start" }
+                if success {
+                    self.watchpoints?.resetUploadBaseline()
+                }
+                if !success {
+                    self.captureSession = nil
+                    self.lastError = error ?? "Capture failed to start"
+                }
             }
         }
     }
@@ -203,6 +222,7 @@ final class PacketCaptureModel: NSObject, CaptureClient, @unchecked Sendable {
     /// freezing at the last captured totals (idempotent; also fired when the
     /// helper connection dies mid-capture).
     private func endAttributionSession() {
+        captureSession = nil
         dnsLeaks.removeAll()
         dnsLeakByID.removeAll()
         // The app-traffic source flips back to NStat totals here; drop the
@@ -224,11 +244,10 @@ final class PacketCaptureModel: NSObject, CaptureClient, @unchecked Sendable {
         guard let end = all.map(\.timestamp).max() else { return }
         let keep = Set(RetrospectiveWindow.indices(timestamps: all.map(\.timestamp), endingAt: end, seconds: 60))
         let selected = all.enumerated().filter { keep.contains($0.offset) }.map(\.element)
-        guard !selected.isEmpty else { return }
-
-        guard let directory = try? FileManager.default
-            .url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
-            .appendingPathComponent("MatrixNet/FlightRecordings", isDirectory: true) else { return }
+        guard !selected.isEmpty,
+              let directory = try? FileManager.default
+              .url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
+              .appendingPathComponent("MatrixNet/FlightRecordings", isDirectory: true) else { return }
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let stamp = Int(end.timeIntervalSince1970)
         let url = directory.appendingPathComponent("watchpoint-\(stamp).pcapng")
@@ -264,60 +283,14 @@ final class PacketCaptureModel: NSObject, CaptureClient, @unchecked Sendable {
         }
     }
 
-    // MARK: - CaptureClient (called by the helper, off the main actor)
-
-    nonisolated func didCapture(_ batch: Data) {
-        // Decode and dissect off the main actor; deliver finished rows to the UI
-        // so high packet rates never stall rendering.
-        Task.detached(priority: .utility) { [weak self] in
-            let dissector = PacketDissector()
-            let rows = WirePacketBatch.decode(batch).map { packet -> DissectedRow in
-                let bytes = [UInt8](packet.data)
-                // pktap reports each packet's inner link type: 1 = Ethernet
-                // (en*), 0 = BSD loopback/NULL (lo0), everything else (e.g. 12 =
-                // raw IP on utun*) is a bare IP packet.
-                let linkType: LinkLayerType = switch packet.dlt {
-                case 1: .ethernet
-                case 0: .nullLoopback
-                default: .rawIP
-                }
-                // Light dissection only: the per-field tree is the costly part to
-                // build for every packet (string-heavy), and it is needed solely
-                // when the user selects a packet to inspect — the detail view
-                // rebuilds it on demand from `bytes`. The summary, protocol path,
-                // five-tuple, hostnames, JA4 and TCP segment are all still produced.
-                return DissectedRow(
-                    packet: packet,
-                    bytes: bytes,
-                    linkType: linkType,
-                    dissected: dissector.dissect(bytes, linkType: linkType, detailed: false)
-                )
-            }
-            await self?.append(rows)
-        }
-    }
-
-    /// A dissected packet awaiting a display id (assigned on the main actor).
-    private struct DissectedRow {
-        let packet: WirePacket
-        let bytes: [UInt8]
-        let linkType: LinkLayerType
-        let dissected: DissectedPacket
-    }
-
-    private func append(_ rows: [DissectedRow]) {
-        // Resolve each PID once per batch: fullProcessName validates its cache
-        // with a per-call proc_pidinfo sysctl, so calling it per packet (and
-        // again in detectDNSLeaks) cost two main-actor syscalls per packet at
-        // capture rates. PIDs ≤ 0 keep their own per-packet comm fallback.
-        let names = batchNames(for: rows)
+    private func append(_ rows: [DissectedRow], names: [Int32: String]) {
         for row in rows {
             packets.append(PacketRow(
                 id: nextID,
                 timestamp: Date(timeIntervalSince1970: row.packet.timestamp),
                 processName: names[row.packet.pid] ?? row.packet.processName,
                 pid: row.packet.pid,
-                direction: direction(from: row.packet.direction),
+                direction: row.packet.captureDirection,
                 summary: row.dissected.summary,
                 protocolPath: row.dissected.protocolPath,
                 bytes: row.bytes,
@@ -332,15 +305,6 @@ final class PacketCaptureModel: NSObject, CaptureClient, @unchecked Sendable {
         attribute(rows)
     }
 
-    /// One name lookup per distinct PID in the batch (see `append`).
-    private func batchNames(for rows: [DissectedRow]) -> [Int32: String] {
-        var names: [Int32: String] = [:]
-        for row in rows where row.packet.pid > 0 && names[row.packet.pid] == nil {
-            names[row.packet.pid] = fullProcessName(pid: row.packet.pid, fallback: row.packet.processName)
-        }
-        return names
-    }
-
     /// Flags cleartext DNS that escaped the system tunnel on a physical
     /// interface (DNS leak). Uses per-packet ground truth from PKTAP — the
     /// egress interface and direction — so a fake-IP proxy cannot mask it.
@@ -353,7 +317,7 @@ final class PacketCaptureModel: NSObject, CaptureClient, @unchecked Sendable {
             let observation = DNSLeakDetector.Observation(
                 proto: tuple.proto,
                 destination: tuple.destination,
-                direction: direction(from: row.packet.direction),
+                direction: row.packet.captureDirection,
                 interfaceName: row.packet.interfaceName,
                 isTunnelProcess: ProxyInfo.isTunnel(processName)
             )
@@ -369,39 +333,14 @@ final class PacketCaptureModel: NSObject, CaptureClient, @unchecked Sendable {
             watchpoints?.handle(app: processName, trigger: .dnsLeak, detail: event.destination)
         }
         let merged = dnsLeakByID.values.sorted { lhs, rhs in
-            if lhs.lastSeen != rhs.lastSeen { return lhs.lastSeen > rhs.lastSeen }
+            if lhs.lastSeen != rhs.lastSeen {
+                return lhs.lastSeen > rhs.lastSeen
+            }
             return lhs.id < rhs.id
         }
-        if merged != dnsLeaks { dnsLeaks = merged }
-    }
-
-    /// Resolves a process's full name from its PID via `proc_pidpath` (cached),
-    /// because PKTAP's per-packet `comm` field is truncated to 16 characters. Uses
-    /// the same display-name derivation as connections for consistency; falls back
-    /// to the truncated `comm` when the path can't be read (e.g. another user).
-    private func fullProcessName(pid: Int32, fallback: String) -> String {
-        guard pid > 0 else { return fallback }
-        let start = Self.processStartTime(pid)
-        if let cached = processNameCache[pid], cached.start == start { return cached.name }
-        var buffer = [UInt8](repeating: 0, count: 4096)
-        let length = proc_pidpath(pid, &buffer, UInt32(buffer.count))
-        guard length > 0,
-              let path = String(bytes: buffer.prefix(Int(length)), encoding: .utf8),
-              !path.isEmpty else { return fallback }
-        let name = AppIdentity(pid: pid, executablePath: path).displayName
-        processNameCache[pid] = (start, name)
-        return name
-    }
-
-    /// Process start time in seconds since the epoch via libproc, or 0 if it can't
-    /// be read. Pairs with the PID in `processNameCache` so a reused PID misses.
-    private static func processStartTime(_ pid: Int32) -> UInt64 {
-        var info = proc_bsdinfo()
-        let size = Int32(MemoryLayout<proc_bsdinfo>.size)
-        let read = withUnsafeMutablePointer(to: &info) {
-            proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, $0, size)
+        if merged != dnsLeaks {
+            dnsLeaks = merged
         }
-        return read == size ? UInt64(info.pbi_start_tvsec) : 0
     }
 
     /// Forwards captured packets to the aggregator (off the main actor) so real
@@ -441,18 +380,18 @@ final class PacketCaptureModel: NSObject, CaptureClient, @unchecked Sendable {
         // `await` per item: a TCP-heavy batch previously cost ~one hop per segment
         // (each also re-entering the correlator), thrashing the shared aggregator.
         Task.detached {
-            if !attributions.isEmpty { await attribution.attributePackets(attributions) }
-            if !hostnames.isEmpty { await attribution.recordHostnames(hostnames) }
-            if !fingerprints.isEmpty { await attribution.recordFingerprints(fingerprints) }
-            if !segments.isEmpty { await attribution.recordTCPSegments(segments) }
-        }
-    }
-
-    private func direction(from raw: UInt8) -> TrafficDirection {
-        switch raw {
-        case 1: .outbound
-        case 2: .inbound
-        default: .unknown
+            if !attributions.isEmpty {
+                await attribution.attributePackets(attributions)
+            }
+            if !hostnames.isEmpty {
+                await attribution.recordHostnames(hostnames)
+            }
+            if !fingerprints.isEmpty {
+                await attribution.recordFingerprints(fingerprints)
+            }
+            if !segments.isEmpty {
+                await attribution.recordTCPSegments(segments)
+            }
         }
     }
 }

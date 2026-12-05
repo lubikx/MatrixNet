@@ -1,27 +1,9 @@
-/// Reassembles the TLS ClientHello from the CRYPTO frames (type 0x06) of a
-/// decrypted QUIC Initial payload. PADDING (0x00) and PING (0x01) frames are
-/// skipped; any other frame type stops the scan (the ClientHello is always
-/// carried in the Initial's CRYPTO frames, which come first).
+/// Reads the CRYPTO stream fragments carried by a decrypted QUIC Initial.
 enum QUICCryptoFrames {
     static func reassembleClientHello(_ plaintext: [UInt8]) -> [UInt8]? {
         var fragments = [(offset: Int, data: [UInt8])]()
-        var cursor = 0
-        while cursor < plaintext.count {
-            let type = plaintext[cursor]
-            if type == 0x00 || type == 0x01 { // PADDING / PING
-                cursor += 1
-                continue
-            }
-            guard type == 0x06 else { break } // CRYPTO only; stop at anything else
-            cursor += 1
-            guard let offset = QUICVarint.decode(plaintext, at: cursor) else { break }
-            cursor += offset.length
-            guard let length = QUICVarint.decode(plaintext, at: cursor) else { break }
-            cursor += length.length
-            let count = Int(length.value)
-            guard cursor + count <= plaintext.count else { break }
-            fragments.append((Int(offset.value), Array(plaintext[cursor ..< cursor + count])))
-            cursor += count
+        visit(plaintext) { offset, data in
+            fragments.append((offset, Array(data)))
         }
         guard !fragments.isEmpty else { return nil }
 
@@ -31,5 +13,33 @@ enum QUICCryptoFrames {
             result.append(contentsOf: fragment.data)
         }
         return result
+    }
+
+    static func visit(_ bytes: [UInt8], fragment: (Int, ArraySlice<UInt8>) -> Void) {
+        var cursor = 0
+        func next() -> Int? {
+            guard let integer = QUICVarint.decode(bytes, at: cursor) else { return nil }
+            cursor += integer.length
+            return Int(integer.value)
+        }
+        while let type = next() {
+            switch type {
+            case 0, 1: continue // PADDING, PING
+            case 2, 3: // ACK or ACK_ECN
+                guard next() != nil, next() != nil, let ranges = next(), next() != nil,
+                      ranges <= (bytes.count - cursor) / 2 else { return }
+                for _ in 0 ..< ranges {
+                    guard next() != nil, next() != nil else { return }
+                }
+                if type == 3 {
+                    guard next() != nil, next() != nil, next() != nil else { return }
+                }
+            case 6:
+                guard let offset = next(), let length = next(), length <= bytes.count - cursor else { return }
+                fragment(offset, bytes[cursor ..< cursor + length])
+                cursor += length
+            default: return // CONNECTION_CLOSE or an unsupported frame.
+            }
+        }
     }
 }
