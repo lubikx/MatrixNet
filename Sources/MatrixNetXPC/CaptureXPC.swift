@@ -6,6 +6,24 @@ public enum CaptureXPC {
     public static let machServiceName = "com.matrixreligio.matrixnet.helper"
     /// The helper's SMAppService daemon plist name.
     public static let helperPlistName = "com.matrixreligio.matrixnet.helper.plist"
+
+    /// XPC invokes both blocks on its private queue. Only the delivered result belongs to the UI actor.
+    @MainActor
+    public static func start(
+        on connection: NSXPCConnection,
+        completion: @escaping @MainActor @Sendable (Bool, String?) -> Void
+    ) {
+        let proxy = connection.remoteObjectProxyWithErrorHandler { @Sendable error in
+            Task { @MainActor in completion(false, error.localizedDescription) }
+        } as? CaptureControl
+        guard let proxy else {
+            completion(false, "Capture helper unavailable")
+            return
+        }
+        proxy.startCapture(bpfFilter: nil) { @Sendable started, message in
+            Task { @MainActor in completion(started, message) }
+        }
+    }
 }
 
 /// One captured packet on the wire between helper and app. `Codable` so a batch

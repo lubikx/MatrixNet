@@ -129,24 +129,21 @@ final class PacketCaptureModel: NSObject, @unchecked Sendable {
         let connection = NSXPCConnection(machServiceName: CaptureXPC.machServiceName, options: .privileged)
         connection.remoteObjectInterface = NSXPCInterface(with: CaptureControl.self)
         connection.exportedInterface = NSXPCInterface(with: CaptureClient.self)
-        connection.exportedObject = makeBatchReceiver()
-        connection.invalidationHandler = { [weak self, weak connection] in
+        let session = UUID()
+        captureSession = session
+        connection.exportedObject = makeBatchReceiver(session: session)
+        connection.invalidationHandler = { @Sendable [weak self] in
             Task { @MainActor in
-                guard let self, self.connection === connection else { return }
-                // Only report an invalidation that ended a live capture: a
-                // deliberate stopCapture() has already cleared isCapturing by
-                // the time this async handler runs.
-                if self.isCapturing {
-                    self.lastError = "Helper connection closed — press Start to reconnect."
-                }
+                guard let self, self.captureSession == session else { return }
+                self.lastError = "Helper connection closed - press Start to reconnect."
                 self.isStarting = false
                 self.isCapturing = false
                 self.endAttributionSession()
             }
         }
-        connection.interruptionHandler = { [weak self, weak connection] in
+        connection.interruptionHandler = { @Sendable [weak self] in
             Task { @MainActor in
-                guard let self, self.connection === connection else { return }
+                guard let self, self.captureSession == session else { return }
                 self.isStarting = false
                 self.isCapturing = false
                 self.lastError = "Helper interrupted — press Start to reconnect."
@@ -155,12 +152,10 @@ final class PacketCaptureModel: NSObject, @unchecked Sendable {
         }
         connection.resume()
         self.connection = connection
-        requestCapture(on: connection)
+        requestCapture(on: connection, session: session)
     }
 
-    private func makeBatchReceiver() -> CaptureBatchReceiver {
-        let session = UUID()
-        captureSession = session
+    private func makeBatchReceiver(session: UUID) -> CaptureBatchReceiver {
         encryptionObservations = []
         return CaptureBatchReceiver { [weak self] rows, names, observations in
             guard let self, captureSession == session else { return }
@@ -171,39 +166,16 @@ final class PacketCaptureModel: NSObject, @unchecked Sendable {
         }
     }
 
-    private func requestCapture(on connection: NSXPCConnection) {
-        // Both closures guard on `self.connection === connection` (matching the
-        // invalidation/interruption handlers above): a reply from a connection
-        // that has since been replaced must not overwrite the current session's
-        // isCapturing/lastError.
-        let proxy = connection.remoteObjectProxyWithErrorHandler { [weak self, weak connection] error in
-            Task { @MainActor in
-                guard let self, self.connection === connection else { return }
-                self.isStarting = false
-                self.isCapturing = false
-                self.captureSession = nil
-                self.lastError = error.localizedDescription
-            }
-        } as? CaptureControl
-        guard let proxy else {
+    private func requestCapture(on connection: NSXPCConnection, session: UUID) {
+        CaptureXPC.start(on: connection) { [weak self] success, error in
+            guard let self, captureSession == session else { return }
             isStarting = false
-            captureSession = nil
-            return
-        }
-        proxy.startCapture(bpfFilter: nil) { [weak self, weak connection] success, error in
-            Task { @MainActor in
-                guard let self, self.connection === connection else { return }
-                self.isStarting = false
-                self.isCapturing = success
-                // The app-traffic source flips to the packet overlay on success;
-                // drop upload baselines so the switch isn't read as a spike.
-                if success {
-                    self.watchpoints?.resetUploadBaseline()
-                }
-                if !success {
-                    self.captureSession = nil
-                    self.lastError = error ?? "Capture failed to start"
-                }
+            isCapturing = success
+            if success {
+                watchpoints?.resetUploadBaseline()
+            } else {
+                captureSession = nil
+                lastError = error ?? "Capture failed to start"
             }
         }
     }
